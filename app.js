@@ -5682,10 +5682,11 @@
                             <span class="mobile-card-network">${network}</span>
                         </div>
                     </div>
+                    ${mobileCardActionsHtml(c, 'account-card-actions')}
                 </article>`;
         }
 
-        function mobileCardActionsHtml(c) {
+        function mobileCardActionsHtml(c, actionClass = 'mobile-card-actions') {
             if (!c) return '';
             const disabled = !!c.disabled;
             const primaryActions = isDebit(c)
@@ -5708,7 +5709,7 @@
                         <span>Repaid</span>
                     </button>`;
             return `
-                <div class="mobile-card-actions" aria-label="Card actions for ${escapeHtml(c.name)}">
+                <div class="${actionClass}" aria-label="Card actions for ${escapeHtml(c.name)}">
                     ${primaryActions}
                     <button type="button" class="mobile-card-action" onclick="toggleCardDisabled('${c.id}')" aria-label="${disabled ? 'Enable' : 'Disable'} ${escapeHtml(c.name)}">
                         <span class="mobile-card-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${disabled ? '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.8-1.6"/>' : '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'}</svg></span>
@@ -6438,9 +6439,35 @@
             return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
         }
 
+        let activityTrendChartResizeObserver = null;
+        let activityTrendChartTransactions = [];
+        let activityTrendChartWidth = 0;
+
         function renderActivityTrendChart(visibleTransactions) {
             const chart = document.getElementById('activity-trend-chart');
             if (!chart) return;
+            activityTrendChartTransactions = visibleTransactions;
+
+            const header = chart.closest('.activity-screen-header');
+            const headerStyle = header ? getComputedStyle(header) : null;
+            const horizontalPadding = headerStyle
+                ? (parseFloat(headerStyle.paddingLeft) || 0) + (parseFloat(headerStyle.paddingRight) || 0)
+                : 0;
+            const fallbackWidth = window.innerWidth - horizontalPadding;
+            const chartWidth = Math.max(1, Math.round(chart.clientWidth || fallbackWidth));
+            const plotInset = 24;
+            const plotWidth = Math.max(1, chartWidth - plotInset * 2);
+
+            if (!activityTrendChartResizeObserver && typeof ResizeObserver !== 'undefined') {
+                activityTrendChartResizeObserver = new ResizeObserver(entries => {
+                    const width = entries.length ? Math.round(entries[0].contentRect.width) : 0;
+                    if (!width || width === activityTrendChartWidth) return;
+                    activityTrendChartWidth = width;
+                    renderActivityTrendChart(activityTrendChartTransactions);
+                });
+                activityTrendChartResizeObserver.observe(chart);
+            }
+            activityTrendChartWidth = chartWidth;
 
             const parseDateKey = key => {
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
@@ -6488,53 +6515,61 @@
                 const message = historyPeriod === 'custom'
                     ? historyCustomStart && historyCustomEnd
                         ? 'Start date must be on or before the end date.'
-                        : 'Choose both dates to view daily spending.'
+                        : 'Choose both dates to view spending.'
                     : 'No dates available to display.';
-                chart.innerHTML = `<svg viewBox="0 0 360 160" role="img" aria-label="${escapeHtml(message)}"><text class="activity-trend-empty" x="180" y="82">${escapeHtml(message)}</text></svg>`;
+                chart.innerHTML = `<svg viewBox="0 0 ${chartWidth} 150" role="img" aria-label="${escapeHtml(message)}"><text class="activity-trend-empty" x="${chartWidth / 2}" y="82">${escapeHtml(message)}</text></svg>`;
                 return;
             }
 
             const bins = [];
-            for (let date = startDate; localDateKey(date) <= rangeEnd; date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)) {
-                const key = localDateKey(date);
-                bins.push({
-                    key,
-                    date,
-                    label: '',
-                    title: date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
-                    shortDate: date.toLocaleDateString(undefined, {
-                        month: 'short',
-                        day: 'numeric',
-                        year: bins.length > 31 ? 'numeric' : undefined
-                    })
-                });
+            const rangeDays = Math.round((
+                Date.UTC(endDate.getFullYear(), endDate.getMonth(), endDate.getDate()) -
+                Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate())
+            ) / 86400000) + 1;
+            const useMonthlyBins = rangeDays > 120;
+            if (useMonthlyBins) {
+                const spansYears = startDate.getFullYear() !== endDate.getFullYear();
+                for (let date = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+                    localDateKey(date) <= rangeEnd;
+                    date = new Date(date.getFullYear(), date.getMonth() + 1, 1)) {
+                    bins.push({
+                        key: localMonthKey(date),
+                        date,
+                        label: date.toLocaleDateString(undefined, { month: 'short', year: spansYears ? '2-digit' : undefined }),
+                        title: date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
+                        shortDate: date.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
+                    });
+                }
+            } else {
+                for (let date = startDate; localDateKey(date) <= rangeEnd; date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)) {
+                    bins.push({
+                        key: localDateKey(date),
+                        date,
+                        label: String(date.getDate()),
+                        title: date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
+                        shortDate: date.toLocaleDateString(undefined, {
+                            month: 'short',
+                            day: 'numeric',
+                            year: rangeDays > 31 ? 'numeric' : undefined
+                        })
+                    });
+                }
             }
 
-            const dailyTotals = new Map();
-            const dailyCounts = new Map();
+            const periodTotals = new Map();
+            const periodCounts = new Map();
             visibleTransactions.forEach(transaction => {
                 const date = String(transaction.date || '').slice(0, 10);
                 if (!historyPeriodMatches(transaction) || !isSpendKind(transaction.type) || !bins.length) return;
                 const amount = parseFloat(transaction.amount);
                 if (!Number.isFinite(amount)) return;
-                dailyTotals.set(date, (dailyTotals.get(date) || 0) + Math.abs(amount));
-                dailyCounts.set(date, (dailyCounts.get(date) || 0) + 1);
+                const key = useMonthlyBins ? date.slice(0, 7) : date;
+                periodTotals.set(key, (periodTotals.get(key) || 0) + Math.abs(amount));
+                periodCounts.set(key, (periodCounts.get(key) || 0) + 1);
             });
 
-            bins.forEach(bin => {
-                if (bins.length <= 31) bin.label = String(bin.date.getDate());
-                else if (bins.length <= 120) {
-                    bin.label = bin.date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-                } else {
-                    bin.label = bin.date.toLocaleDateString(undefined, {
-                        month: 'short',
-                        year: bins.length > 366 ? '2-digit' : undefined
-                    });
-                }
-            });
-
-            const amounts = bins.map(bin => dailyTotals.get(bin.key) || 0);
-            const counts = bins.map(bin => dailyCounts.get(bin.key) || 0);
+            const amounts = bins.map(bin => periodTotals.get(bin.key) || 0);
+            const counts = bins.map(bin => periodCounts.get(bin.key) || 0);
             let maximum = 0;
             let selectedIndex = bins.length - 1;
             amounts.forEach((amount, index) => {
@@ -6546,11 +6581,16 @@
             const totalAmount = amounts.reduce((sum, amount) => sum + amount, 0);
             const totalCount = counts.reduce((sum, count) => sum + count, 0);
             const hasActivity = totalCount > 0;
+            const rangeUnit = useMonthlyBins ? 'month' : 'day';
+            const rangeFrequency = useMonthlyBins ? 'Monthly' : 'Daily';
+            const totalCountLabel = totalCount === 1 ? 'transaction' : 'transactions';
             const rangeDescription = `${bins[0].title} through ${bins[bins.length - 1].title}`;
             const ariaLabel = hasActivity
-                ? `Daily spending: ${totalCount} purchase or cash withdrawal transactions totaling AED ${formatAED(totalAmount)} from ${rangeDescription}. Use the arrow keys to select a day.`
-                : `No purchase or cash withdrawal spending from ${rangeDescription}. Use the arrow keys to select a day.`;
-            const xPositions = bins.map((bin, index) => bins.length === 1 ? 180 : 18 + index * 324 / (bins.length - 1));
+                ? `${rangeFrequency} spending: ${totalCount} purchase or cash withdrawal ${totalCountLabel} totaling AED ${formatAED(totalAmount)} from ${rangeDescription}. Use the arrow keys to select a ${rangeUnit}.`
+                : `No purchase or cash withdrawal spending from ${rangeDescription}. Use the arrow keys to select a ${rangeUnit}.`;
+            const xPositions = bins.map((bin, index) => bins.length === 1
+                ? chartWidth / 2
+                : plotInset + index * plotWidth / (bins.length - 1));
             const baseline = 118;
             const points = bins.map((bin, index) => ({
                 x: xPositions[index],
@@ -6572,7 +6612,7 @@
             }
             chart.classList.toggle('is-empty', !hasActivity);
             chart.innerHTML = `
-                <svg viewBox="0 0 360 160" preserveAspectRatio="none" role="slider" tabindex="0"
+                <svg viewBox="0 0 ${chartWidth} 150" role="slider" tabindex="0"
                     aria-label="${escapeHtml(ariaLabel)}"
                     aria-valuemin="1" aria-valuemax="${bins.length}" aria-valuenow="${selectedIndex + 1}">
                     <defs>
@@ -6584,10 +6624,10 @@
                     <path class="activity-trend-area" d="${areaPath}"></path>
                     <path class="activity-trend-line" d="${linePath}"></path>
                     ${bins.map((bin, index) => tickIndexes.has(index) ? `<g>
-                        <title>${escapeHtml(bin.title)}: ${counts[index]} spending transactions, AED ${formatAED(amounts[index])}</title>
+                        <title>${escapeHtml(bin.title)}: ${counts[index]} spending ${counts[index] === 1 ? 'transaction' : 'transactions'}, AED ${formatAED(amounts[index])}</title>
                         <text class="activity-trend-label" data-index="${index}" x="${xPositions[index]}" y="149">${escapeHtml(bin.label)}</text>
                     </g>` : '').join('')}
-                    <rect class="activity-trend-interaction" x="18" y="20" width="324" height="116"></rect>
+                    <rect class="activity-trend-interaction" x="${plotInset}" y="20" width="${plotWidth}" height="116"></rect>
                     <g class="activity-trend-selection" aria-hidden="true"></g>
                 </svg>`;
 
@@ -6601,11 +6641,7 @@
                 const bin = bins[selectedIndex];
                 const countLabel = counts[selectedIndex] === 1 ? 'transaction' : 'transactions';
                 const summary = `${bin.title}: ${counts[selectedIndex]} spending ${countLabel}, AED ${formatAED(amounts[selectedIndex])}`;
-                selection.innerHTML = `
-                    <line class="activity-trend-guide" x1="${point.x}" y1="${point.y}" x2="${point.x}" y2="${baseline}"></line>
-                    <circle class="activity-trend-point-halo" cx="${point.x}" cy="${point.y}" r="8"></circle>
-                    <circle class="activity-trend-point" cx="${point.x}" cy="${point.y}" r="5"></circle>
-                    <text class="activity-trend-summary" x="18" y="15">${escapeHtml(`${bin.shortDate} · AED ${formatAED(amounts[selectedIndex])}`)}</text>`;
+                
                 svg.querySelectorAll('.activity-trend-label').forEach(label => {
                     label.classList.toggle('is-selected', Number(label.dataset.index) === selectedIndex);
                 });
@@ -6616,8 +6652,8 @@
                 const rect = svg.getBoundingClientRect();
                 if (!rect.width) return;
                 const position = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-                const x = Math.max(18, Math.min(342, position * 360));
-                selectDay(Math.round((x - 18) / 324 * (bins.length - 1)));
+                const x = Math.max(plotInset, Math.min(chartWidth - plotInset, position * chartWidth));
+                selectDay(Math.round((x - plotInset) / plotWidth * (bins.length - 1)));
             };
             svg.addEventListener('pointerdown', event => {
                 indexFromPointer(event);
@@ -7502,6 +7538,19 @@
                 }
                 return bin.label;
             });
+            const initialChartIndex = chartValues.reduce((selectedIndex, value, index) =>
+                value !== null && value > 0 &&
+                (selectedIndex < 0 || value > chartValues[selectedIndex])
+                    ? index
+                    : selectedIndex, -1);
+            const initialChartPoint = initialChartIndex >= 0 ? chartPoints[initialChartIndex] : null;
+            const initialChartSummary = initialChartIndex >= 0
+                ? `${chartTooltipLabels[initialChartIndex]} · AED ${formatAED(chartValues[initialChartIndex])}`
+                : `No spending for this period · AED ${formatAED(0)}`;
+            const chartSelectionHtml = initialChartPoint ? `
+                <line class="statistics-chart-guide" x1="${initialChartPoint.x}" y1="${initialChartPoint.y}" x2="${initialChartPoint.x}" y2="130"></line>
+                <circle class="statistics-chart-point-halo" cx="${initialChartPoint.x}" cy="${initialChartPoint.y}" r="7"></circle>
+                <circle class="statistics-chart-point" cx="${initialChartPoint.x}" cy="${initialChartPoint.y}" r="4"></circle>` : '';
             const chartInteractivePathHtml = chartPath
                 ? `<path class="statistics-chart-hit-line" d="${chartPath}" aria-hidden="true"></path>`
                 : '';
@@ -7561,40 +7610,53 @@
                     </button>
                 </div>`;
             report.innerHTML = `
-                <section class="statistics-card">
-                    <header class="statistics-header">
-                        <h3 id="statistics-title">Statistics</h3>
-                    </header>
-                    <div class="statistics-summary">
-                        <span>Total spending</span>
-                        <strong>AED ${formatValue(gross)}</strong>
+                <section class="statistics-screen">
+                    <div class="activity-screen-header saved-cards-header statistics-screen-header">
+                        <div class="w-full">
+                            <div class="saved-cards-title-row">
+                                <div class="saved-cards-title-group">
+                                    <button type="button" class="saved-cards-back" onclick="setActiveTab('dashboard')" aria-label="Back to home" title="Back to home">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/><path d="M9 12h11"/></svg>
+                                    </button>
+                                    <h2 id="statistics-title" class="saved-cards-title">Statistics</h2>
+                                </div>
+                            </div>
+                            <p class="statistics-hero-summary">${escapeHtml(initialChartSummary)}</p>
+                            <div class="statistics-chart" aria-live="polite">
+                                <svg viewBox="0 0 320 150" preserveAspectRatio="none" aria-label="Interactive spending trend" style="${chartMinWidth ? `min-width:${chartMinWidth}px` : ''}">
+                                    <polyline class="statistics-chart-grid" points="20,130 300,130"></polyline>
+                                    <path class="statistics-chart-line" d="${chartPath}"></path>
+                                    <g class="statistics-chart-selection" aria-hidden="true">${chartSelectionHtml}</g>
+                                    ${chartInteractivePathHtml}
+                                    ${chartHitPointsHtml}
+                                    ${singlePointHtml}
+                                    <g class="statistics-chart-tooltip" role="tooltip" aria-live="polite" visibility="hidden" pointer-events="none">
+                                        <rect x="-36" y="0" width="72" height="32" rx="6"></rect>
+                                        <text class="statistics-chart-tooltip-label" x="0" y="12" text-anchor="middle"></text>
+                                        <text class="statistics-chart-tooltip-amount" x="0" y="25" text-anchor="middle"></text>
+                                    </g>
+                                </svg>
+                                <div class="statistics-chart-labels" style="grid-template-columns:repeat(${chartBins.length}, minmax(0, 1fr));${chartMinWidth ? `min-width:${chartMinWidth}px` : ''}">${chartBins.map(bin => `<span>${escapeHtml(bin.label)}</span>`).join('')}</div>
+                            </div>
+                        </div>
                     </div>
-                    ${periodNavigationHtml}
-                    <div class="statistics-segments" aria-label="Analytics period">
-                        <button type="button" onclick="setFinancialPeriod('week')" class="${financialPeriod === 'week' ? 'active' : ''}" aria-pressed="${financialPeriod === 'week'}">Week</button>
-                        <button type="button" onclick="setFinancialPeriod('month')" class="${financialPeriod === 'month' ? 'active' : ''}" aria-pressed="${financialPeriod === 'month'}">Month</button>
-                        <button type="button" onclick="setFinancialPeriod('ytd')" class="${financialPeriod === 'ytd' ? 'active' : ''}" aria-pressed="${financialPeriod === 'ytd'}">Year</button>
-                        <button type="button" onclick="setFinancialPeriod('all')" class="${financialPeriod === 'all' ? 'active' : ''}" aria-pressed="${financialPeriod === 'all'}">All</button>
-                    </div>
-                    <div class="statistics-chart">
-                        <svg viewBox="0 0 320 150" preserveAspectRatio="none" aria-label="Spending trend" style="${chartMinWidth ? `min-width:${chartMinWidth}px` : ''}">
-                            <polyline class="statistics-chart-grid" points="20,130 300,130"></polyline>
-                            <path class="statistics-chart-line" d="${chartPath}"></path>
-                            ${chartInteractivePathHtml}
-                            ${chartHitPointsHtml}
-                            ${singlePointHtml}
-                            <g class="statistics-chart-tooltip" role="tooltip" aria-live="polite" visibility="hidden" pointer-events="none">
-                                <rect x="-36" y="0" width="72" height="32" rx="6"></rect>
-                                <text class="statistics-chart-tooltip-label" x="0" y="12" text-anchor="middle"></text>
-                                <text class="statistics-chart-tooltip-amount" x="0" y="25" text-anchor="middle"></text>
-                            </g>
-                        </svg>
-                        <div class="statistics-chart-labels" style="grid-template-columns:repeat(${chartBins.length}, minmax(0, 1fr));${chartMinWidth ? `min-width:${chartMinWidth}px` : ''}">${chartBins.map(bin => `<span>${escapeHtml(bin.label)}</span>`).join('')}</div>
-                    </div>
-                    <div class="statistics-spending">
-                        <h4>Top Spending</h4>
-                        ${topHtml}
-                    </div>
+                    <section class="statistics-card">
+                        <div class="statistics-summary">
+                            <span>Total spending</span>
+                            <strong>AED ${formatValue(gross)}</strong>
+                        </div>
+                        ${periodNavigationHtml}
+                        <div class="statistics-segments" aria-label="Analytics period">
+                            <button type="button" onclick="setFinancialPeriod('week')" class="${financialPeriod === 'week' ? 'active' : ''}" aria-pressed="${financialPeriod === 'week'}">Week</button>
+                            <button type="button" onclick="setFinancialPeriod('month')" class="${financialPeriod === 'month' ? 'active' : ''}" aria-pressed="${financialPeriod === 'month'}">Month</button>
+                            <button type="button" onclick="setFinancialPeriod('ytd')" class="${financialPeriod === 'ytd' ? 'active' : ''}" aria-pressed="${financialPeriod === 'ytd'}">Year</button>
+                            <button type="button" onclick="setFinancialPeriod('all')" class="${financialPeriod === 'all' ? 'active' : ''}" aria-pressed="${financialPeriod === 'all'}">All</button>
+                        </div>
+                        <div class="statistics-spending">
+                            <h4>Top Spending</h4>
+                            ${topHtml}
+                        </div>
+                    </section>
                 </section>`;
 
             const chartContainer = report.querySelector('.statistics-chart');
@@ -7603,6 +7665,8 @@
             if (chartContainer && chartSvg && tooltip) {
                 let tooltipPinned = false;
                 const tooltipMeasureContext = document.createElement('canvas').getContext('2d');
+                const selection = chartSvg.querySelector('.statistics-chart-selection');
+                const heroSummary = report.querySelector('.statistics-hero-summary');
                 const measureTooltipText = element => {
                     const svgWidth = element.getComputedTextLength();
                     if (svgWidth > 0) return svgWidth;
@@ -7611,9 +7675,19 @@
                     return tooltipMeasureContext.measureText(element.textContent).width;
                 };
                 const hideChartTooltip = () => tooltip.setAttribute('visibility', 'hidden');
+                const selectChartPoint = index => {
+                    const point = chartPoints[index];
+                    if (!point) return;
+                    selection.innerHTML = `
+                        <line class="statistics-chart-guide" x1="${point.x}" y1="${point.y}" x2="${point.x}" y2="130"></line>
+                        <circle class="statistics-chart-point-halo" cx="${point.x}" cy="${point.y}" r="7"></circle>
+                        <circle class="statistics-chart-point" cx="${point.x}" cy="${point.y}" r="4"></circle>`;
+                    heroSummary.textContent = `${chartTooltipLabels[index]} · AED ${formatAED(chartValues[index])}`;
+                };
                 const showChartTooltip = index => {
                     const point = chartPoints[index];
                     if (!point) return;
+                    selectChartPoint(index);
                     const label = tooltip.querySelector('.statistics-chart-tooltip-label');
                     const amount = tooltip.querySelector('.statistics-chart-tooltip-amount');
                     const background = tooltip.querySelector('rect');

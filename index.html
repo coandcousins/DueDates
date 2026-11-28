@@ -584,31 +584,42 @@
                     <div id="tab-panel-analytics" class="tab-panel space-y-6" role="tabpanel" aria-labelledby="statistics-title" data-tab-panel="analytics" hidden>
                     <section id="analytics-section" class="scroll-mt-20">
                         <div id="financial-performance-report">
-                            <section class="statistics-card">
-                                <header class="statistics-header">
-                                    <h3 id="statistics-title">Statistics</h3>
-                                </header>
-                                <div class="statistics-summary">
-                                    <span>Total spending</span>
-                                    <strong>AED 0.00</strong>
+                            <section class="statistics-screen">
+                                <div class="activity-screen-header saved-cards-header statistics-screen-header">
+                                    <div class="w-full">
+                                        <div class="saved-cards-title-row">
+                                            <div class="saved-cards-title-group">
+                                                <button type="button" class="saved-cards-back" onclick="setActiveTab('dashboard')" aria-label="Back to home" title="Back to home">
+                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/><path d="M9 12h11"/></svg>
+                                                </button>
+                                                <h2 id="statistics-title" class="saved-cards-title">Statistics</h2>
+                                            </div>
+                                        </div>
+                                        <p class="statistics-hero-summary">No spending for this period · AED 0.00</p>
+                                        <div class="statistics-chart" aria-live="polite">
+                                            <svg viewBox="0 0 320 150" preserveAspectRatio="none" role="img" aria-label="No spending data">
+                                                <polyline class="statistics-chart-grid" points="20,130 300,130"></polyline>
+                                            </svg>
+                                            <div class="statistics-chart-labels" style="grid-template-columns:repeat(7, minmax(0, 1fr))"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div class="statistics-segments" aria-label="Analytics period">
-                                    <button type="button" class="active" aria-pressed="true" onclick="setFinancialPeriod('week')">Week</button>
-                                    <button type="button" aria-pressed="false" onclick="setFinancialPeriod('month')">Month</button>
-                                    <button type="button" aria-pressed="false" onclick="setFinancialPeriod('ytd')">Year</button>
-                                    <button type="button" aria-pressed="false" onclick="setFinancialPeriod('all')">All</button>
-                                </div>
-                                <div class="statistics-chart">
-                                    <svg viewBox="0 0 320 150" preserveAspectRatio="none" aria-label="Spending trend">
-                                        <polyline class="statistics-chart-grid" points="20,130 300,130"></polyline>
-                                        <path class="statistics-chart-line" d="M 20,130 C 35.56,128.89 51.11,127.78 66.67,126 C 82.22,124.22 97.78,123.11 113.33,122 C 128.89,120.89 144.44,119.78 160,118 C 175.56,116.22 191.11,115.11 206.67,114 C 222.22,112.89 237.78,111.78 253.33,110 C 268.89,108.22 284.44,107.11 300,106"></path>
-                                    </svg>
-                                    <div class="statistics-chart-labels" style="grid-template-columns:repeat(7, minmax(0, 1fr))"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
-                                </div>
-                                <div class="statistics-spending">
-                                    <h4>Top Spending</h4>
-                                    <p class="stats-empty">Add transactions to see top spending.</p>
-                                </div>
+                                <section class="statistics-card">
+                                    <div class="statistics-summary">
+                                        <span>Total spending</span>
+                                        <strong>AED 0.00</strong>
+                                    </div>
+                                    <div class="statistics-segments" aria-label="Analytics period">
+                                        <button type="button" class="active" aria-pressed="true" onclick="setFinancialPeriod('week')">Week</button>
+                                        <button type="button" aria-pressed="false" onclick="setFinancialPeriod('month')">Month</button>
+                                        <button type="button" aria-pressed="false" onclick="setFinancialPeriod('ytd')">Year</button>
+                                        <button type="button" aria-pressed="false" onclick="setFinancialPeriod('all')">All</button>
+                                    </div>
+                                    <div class="statistics-spending">
+                                        <h4>Top Spending</h4>
+                                        <p class="stats-empty">Add transactions to see top spending.</p>
+                                    </div>
+                                </section>
                             </section>
                         </div>
                     </section>
@@ -631,7 +642,7 @@
                         <div id="activity-trend-chart" class="activity-trend-chart"></div>
                     </div>
                 </div>
-                 <section class="panel overview-body">
+                 <section class="panel overview-body-act">
                 <div id="history-section" class="scroll-mt-20 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-600 shadow-sm overflow-hidden">
                     <div class="history-period-control">
                         <div class="history-period-tabs" role="group" aria-label="Filter activity by date">
