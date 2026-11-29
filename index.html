@@ -76,6 +76,7 @@
             <button type="button" data-tab-target="dashboard" aria-current="page" class="is-active flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] text-slate-400 hover:text-white hover:bg-white/5 transition w-full text-left"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> Overview</button>
             <button type="button" data-tab-target="analytics" class="flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] text-slate-400 hover:text-white hover:bg-white/5 transition w-full text-left"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg> Analytics</button>
             <button type="button" data-tab-target="cards" class="flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] text-slate-400 hover:text-white hover:bg-white/5 transition w-full text-left"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg> Accounts</button>
+            <button type="button" data-tab-target="budget" onclick="ddBudget(false)" class="flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] text-slate-400 hover:text-white hover:bg-white/5 transition w-full text-left"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3a9 9 0 1 0 9 9h-9V3Z"/><path d="M13 3.1V10h6.9A9 9 0 0 0 13 3.1Z"/></svg> Budget</button>
             <button type="button" data-tab-target="transactions" class="flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] text-slate-400 hover:text-white hover:bg-white/5 transition w-full text-left"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> Activity</button>
             <button type="button" data-tab-target="profile" class="flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] text-slate-400 hover:text-white hover:bg-white/5 transition w-full text-left"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg> Profile</button>
             
@@ -197,7 +198,7 @@
                             <button onclick="exportDueDatesIcs()" class="w-full text-left px-4 py-2 text-sm rounded-lg hover:bg-white/5 transition">📅 Export Due Dates</button>
                             <button onclick="enableDueReminders()" class="w-full text-left px-4 py-2 text-sm rounded-lg hover:bg-white/5 transition">🔔 Enable Due Reminders</button>
                             <button onclick="repairMissingCardLinks()" class="w-full text-left px-4 py-2 rounded-lg text-sm hover:bg-white/5 transition">🔗 Fix Card Links</button> 
-                            <button onclick="ddInsights()" class="w-full text-left px-4 py-2 text-sm rounded-lg hover:bg-white/5 transition">📊 Insights</button>
+                            <button onclick="document.getElementById('header-menu-dropdown').classList.add('hidden'); ddInsights()" class="w-full text-left px-4 py-2 text-sm rounded-lg hover:bg-white/5 transition">📊 Insights</button>
                             <button onclick="document.getElementById('header-menu-dropdown').classList.add('hidden'); ddOpenWithdrawalPlanner()" class="w-full rounded-lg text-left px-4 py-2 text-sm hover:bg-white/5 transition">💸 Withdrawal Planner</button>
                             <button id="sp-menu-btn" onclick="spOpen()" class="hidden w-full text-left px-4 py-2 text-sm rounded-lg hover:bg-white/5 transition"><span id="sp-menu-label">💬 Support &amp; Feedback</span><span id="sp-badge" style="color:white" class="hidden ml-2 rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold">0</span></button>
                             <button onclick="clearAllData()" class="flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] text-red-400/90 hover:text-red-300 hover:bg-red-500/10 transition w-full text-left"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg> Reset Data</button>
@@ -649,7 +650,6 @@
                             <button id="history-period-all" type="button" class="history-period-button active" aria-pressed="true" onclick="setHistoryPeriod('all')">All time</button>
                             <button id="history-period-year" type="button" class="history-period-button" aria-pressed="false" onclick="setHistoryPeriod('year')">Year</button>
                             <button id="history-period-month" type="button" class="history-period-button" aria-pressed="false" onclick="setHistoryPeriod('month')">Month</button>
-                            <button id="history-period-custom" type="button" class="history-period-button" aria-pressed="false" onclick="setHistoryPeriod('custom')">Custom</button>
                         </div>
                         <div class="history-period-navigation" role="group" aria-label="Activity date range">
                             <button id="history-period-previous" type="button" class="history-period-arrow" aria-label="Previous month" onclick="navigateHistoryPeriod(-1)" disabled>
@@ -659,12 +659,6 @@
                             <button id="history-period-next" type="button" class="history-period-arrow" aria-label="Next month" onclick="navigateHistoryPeriod(1)" disabled>
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                             </button>
-                        </div>
-                        <div id="history-custom-range" class="history-custom-range" hidden>
-                            <label>From <input id="history-custom-start" type="date" onchange="setHistoryCustomRange('start', this.value)"></label>
-                            <label>To <input id="history-custom-end" type="date" onchange="setHistoryCustomRange('end', this.value)"></label>
-                            <button id="history-custom-clear" type="button" onclick="clearHistoryCustomRange()" hidden>Clear</button>
-                            <span id="history-custom-message" aria-live="polite"></span>
                         </div>
                     </div>
                     <div class="th-head">
@@ -710,6 +704,40 @@
                 </div>
 
                 </div>
+            </div>
+            <div id="tab-panel-budget" class="tab-panel space-y-6" role="tabpanel" aria-labelledby="tab-budget" data-tab-panel="budget" hidden>
+            <div class="activity-screen-header saved-cards-header flex items-start justify-between gap-3 border-b border-[#1d2230]">
+                <div class="w-full">
+                    <div class="saved-cards-title-row flex items-center justify-between gap-3">
+                        <div class="saved-cards-title-group">
+                            <button type="button" class="saved-cards-back" onclick="setActiveTab('dashboard')" aria-label="Back to home" title="Back to home">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/><path d="M9 12h11"/></svg>
+                            </button>
+                            <h2 class="saved-cards-title text-[15px] font-semibold text-white">Budget</h2>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <section class="panel overview-body-act">
+                <div id="budget-content" class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8"></div>
+            </section>
+            </div>
+            <div id="tab-panel-insights" class="tab-panel space-y-6" role="tabpanel" aria-labelledby="tab-insights" data-tab-panel="insights" hidden>
+                <div class="activity-screen-header saved-cards-header flex items-start justify-between gap-3 border-b border-[#1d2230]">
+                    <div class="w-full">
+                        <div class="saved-cards-title-row flex items-center justify-between gap-3">
+                            <div class="saved-cards-title-group">
+                                <button type="button" class="saved-cards-back" onclick="setActiveTab('dashboard')" aria-label="Back to home" title="Back to home">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/><path d="M9 12h11"/></svg>
+                                </button>
+                                <h2 class="saved-cards-title text-[15px] font-semibold text-white">Insights</h2>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <section class="panel overview-body-act">
+                    <div id="insights-content" class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8"></div>
+                </section>
             </div>
             <div id="tab-panel-assistant" class="tab-panel ai-assistant-tab xl:col-span-12" role="tabpanel" aria-labelledby="assistant-title" data-tab-panel="assistant" hidden>
                 <section class="panel ai-assistant-panel">
@@ -808,21 +836,21 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 11h18"/><path d="M7 15h3"/></svg>
                     <span>Accounts</span>
                 </button>
-                <button type="button" aria-label="Budget" onclick="ddBudget()" class="mobile-tab">
+                <button id="tab-budget" type="button" role="tab" aria-label="Budget" aria-selected="false" aria-controls="tab-panel-budget" data-tab-target="budget" onclick="ddBudget(false)" class="mobile-tab">
                     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11 2.5a9.5 9.5 0 1 0 9.5 9.5H11V2.5Z" fill="currentColor"/><path d="M13.5 2.5v7h8A9.5 9.5 0 0 0 13.5 2.5Z" fill="currentColor"/></svg>
                     <span>Budget</span>
                 </button>
                 <button id="tab-transactions" type="button" role="tab" aria-label="Activity and transfers" aria-selected="false" aria-controls="tab-panel-transactions" data-tab-target="transactions" class="mobile-tab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M6.5 13h2l2-5 3 9 2.2-6H18"/></svg>
                     <span>Activity</span>
+                </button>
                 <button id="tab-analytics" type="button" role="tab" aria-label="Analytics" aria-selected="false" aria-controls="tab-panel-analytics" data-tab-target="analytics" class="mobile-tab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7.5 17v-5M12 17V7.5M16.5 17v-7"/><path d="M7.5 9.5h.01M12 6h.01M16.5 8h.01"/></svg>
                     <span>Statistic</span>
                 </button>
-                <button type="button" aria-label="Insights" onclick="ddInsights()" class="mobile-tab">
+                <button id="tab-insights" type="button" role="tab" aria-label="Insights" aria-selected="false" aria-controls="tab-panel-insights" data-tab-target="insights" onclick="ddInsights(undefined, false)" class="mobile-tab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9M9 19V5M14 19v-7M19 19V3"/><path d="M2 19h20"/></svg>
                     <span>Insights</span>
-                </button>
                 </button>
                 <button id="tab-profile" type="button" role="tab" aria-label="Settings" aria-selected="false" aria-controls="tab-panel-profile" data-tab-target="profile" class="mobile-tab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3-1.9l1.1-1.1-1.8-1.8-1.1.9a1.7 1.7 0 0 0-1.9-.3l-.4-1.5H13l-.4 1.5a1.7 1.7 0 0 0-1.9.3l-1.1-.9-1.8 1.8 1.1 1.1a1.7 1.7 0 0 0-.3 1.9l-1.5.4v2.5l1.5.4a1.7 1.7 0 0 0 .3 1.9l-1.1 1.1 1.8 1.8 1.1-.9a1.7 1.7 0 0 0 1.9.3l.4 1.5h2.5l.4-1.5a1.7 1.7 0 0 0 1.9-.3l1.1.9 1.8-1.8-1.1-1.1a1.7 1.7 0 0 0 .3-1.9l1.5-.4v-2.5Z"/></svg>
