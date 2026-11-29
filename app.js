@@ -1808,9 +1808,8 @@
         function renderEmiSection() {
             const wrap = document.getElementById('emi-section');
             const list = document.getElementById('emi-list');
-            const homeWrap = document.getElementById('home-emi-section');
             const homeList = document.getElementById('home-emi-list');
-            if ((!wrap || !list) && (!homeWrap || !homeList)) return;
+            if ((!wrap || !list) && !homeList) return;
             const plans = transactions.filter(t =>
                 !hiddenTxIds.has(t.id) && t.type === 'Purchase' && Number(t.emiTotalMonths) > 0
             );
@@ -1828,9 +1827,6 @@
                 wrap.classList.toggle('hidden', plans.length === 0);
                 const countEl = document.getElementById('emi-count');
                 if (countEl) countEl.textContent = `${activePlans.length} active · ${expiredPlans.length} expired`;
-            }
-            if (homeWrap && homeList) {
-                homeWrap.classList.toggle('hidden', activePlans.length === 0);
             }
             const planLabel = t => t.emiChargeType === 'fee' ? 'Processing fee' : t.emiChargeType === 'interest' ? 'Interest plan' : '0% APR plan';
             const renderPlan = (t, { showChargeLabel = true, showStatus = true, statusWithName = false } = {}) => {
@@ -1863,7 +1859,9 @@
                     ${activePlans.length ? `<div class="emi-group"><h4 class="emi-group-title">Active <span class="emi-status active">${activePlans.length}</span></h4></div>${activePlans.map(t => renderPlan(t)).join('')}` : ''}
                     ${expiredPlans.length ? `<div class="emi-group"><h4 class="emi-group-title">Expired <span class="emi-status expired">${expiredPlans.length}</span></h4></div>${expiredPlans.map(t => renderPlan(t)).join('')}` : ''}`;
             }
-            if (homeList) homeList.innerHTML = activePlans.map(t => renderPlan(t, { showChargeLabel: false, statusWithName: true })).join('');
+            if (homeList) homeList.innerHTML = activePlans.length
+                ? activePlans.map(t => renderPlan(t, { showChargeLabel: false, statusWithName: true })).join('')
+                : '<div class="overview-recent-list col-span-full"><p class="overview-empty">No installment plans yet. Log a purchase with an installment plan to track it here.</p></div>';
         }
 
         function updateShellWidgets(outstanding, pending) {

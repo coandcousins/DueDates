@@ -18,6 +18,7 @@
         @media (prefers-reduced-motion: reduce) {
             .saved-card-add-button:hover, .saved-card-add-button:focus-visible { animation: none; text-shadow: 0 0 6px rgba(196,181,253,.7); }
         }
+        .no-cards-banner-sty {margin-top: 10px;}
         html:not(.dark) .saved-card-add-button { color: #334155; border-color: #cbd5e1; }
         html:not(.dark) .saved-card-add-button:hover { background: #f1f5f9; border-color: #94a3b8; }
         .saved-card-add-button svg { width: 16px; height: 16px; }
@@ -2085,22 +2086,20 @@
 
             /* Saved cards */
             html #app-shell main:has(#tab-panel-cards:not([hidden])) { padding-top: 0 !important; }
-            html #app-shell main:has(#tab-panel-cards:not([hidden])) > #no-cards-banner { display: none !important; }
             html #app-shell main:has(#tab-panel-cards:not([hidden])) > #tab-panel-cards { margin-top: 0 !important; }
             html #app-shell main:has(#tab-panel-budget:not([hidden])) { padding-top: 0 !important; }
-            html #app-shell main:has(#tab-panel-budget:not([hidden])) > #no-cards-banner { display: none !important; }
             html #app-shell main:has(#tab-panel-budget:not([hidden])) > #tab-panel-budget { margin-top: 0 !important; }
             html #app-shell main:has(#tab-panel-budget:not([hidden])) > .grid { margin-top: 0 !important; }
             html #app-shell main:has(#tab-panel-transactions:not([hidden])) { padding-top: 0 !important; }
-            html #app-shell main:has(#tab-panel-transactions:not([hidden])) > #no-cards-banner { display: none !important; }
             html #app-shell main:has(#tab-panel-transactions:not([hidden])) > #tab-panel-transactions { margin-top: 0 !important; }
             html #app-shell main:has(#tab-panel-transactions:not([hidden])) > .grid { margin-top: 0 !important; }
             html #app-shell main:has(#tab-panel-insights:not([hidden])) { padding-top: 0 !important; }
-            html #app-shell main:has(#tab-panel-insights:not([hidden])) > #no-cards-banner { display: none !important; }
             html #app-shell main:has(#tab-panel-insights:not([hidden])) > #tab-panel-insights { margin-top: 0 !important; }
             html #app-shell main:has(#tab-panel-insights:not([hidden])) > .grid { margin-top: 0 !important; }
+            html #app-shell main:has(#tab-panel-profile:not([hidden])) { padding-top: 0 !important; }
+            html #app-shell main:has(#tab-panel-profile:not([hidden])) > #tab-panel-profile { margin-top: 0 !important; }
+            html #app-shell main:has(#tab-panel-profile:not([hidden])) > .grid { margin-top: 0 !important; }
             html #app-shell main:has(#tab-panel-analytics:not([hidden])) { padding-top: 0 !important; }
-            html #app-shell main:has(#tab-panel-analytics:not([hidden])) > #no-cards-banner { display: none !important; }
             html #app-shell main:has(#tab-panel-analytics:not([hidden])) > .grid { margin-top: 0 !important; }
             html #saved-cards-section { width: calc(100% + 24px); margin-right: -12px; margin-left: -12px; padding: 0 !important; overflow: hidden; border: 0 !important; border-radius: 0; background: radial-gradient(80% 130% at 100% 0%, rgba(108,69,199,.35), transparent 68%), linear-gradient(145deg, #171526, #19152d 58%, #21153d) !important; box-shadow: none !important; }
             html:not(.dark) #app-shell main #saved-cards-section { border: 0 !important; background: radial-gradient(80% 130% at 100% 0%, rgba(108,69,199,.35), transparent 68%), linear-gradient(145deg, #171526, #19152d 58%, #21153d) !important; box-shadow: none !important; }
@@ -2108,7 +2107,8 @@
             html #tab-panel-transactions > .panel.overview-body { position: relative; z-index: 1; width: calc(100% + 24px); margin: -24px -12px 0 !important; border-radius: 24px 24px 0 0; }
             html #tab-panel-budget > .panel.overview-body-act,
             html #tab-panel-transactions > .panel.overview-body-act,
-            html #tab-panel-insights > .panel.overview-body-act { position: relative; z-index: 1; width: calc(100% + 24px); margin: -24px -12px 0 !important; border-radius: 24px 24px 0 0; }
+            html #tab-panel-insights > .panel.overview-body-act,
+            html #tab-panel-profile > .panel.overview-body-act { position: relative; z-index: 1; width: calc(100% + 24px); margin: -24px -12px 0 !important; border-radius: 24px 24px 0 0; }
             html .insights-table-wrap { overflow: visible; }
             html .insights-table { display: block; }
             html .insights-table thead {
@@ -2988,8 +2988,29 @@ html:not(.dark) .ai-chat-form input::placeholder { color: #94a3b8; }
 .overview-greeting p { margin: 0; color: #a9a6bd; font-size: 11px; }
 .overview-greeting h1 { margin: 2px 0 0; color: #fff; font-size: 16px; font-weight: 700; }
 .profile-tab { max-width: 760px; margin: 0 auto; }
-.profile-page { padding: 22px; }
-.profile-page-title { margin: 0; font-size: 20px; font-weight: 700; }
+.profile-page { width: 100%; max-width: 80rem; margin: 0 auto; padding: 0 clamp(16px, 3vw, 40px) 32px; }
+html #tab-panel-profile .activity-screen-header.saved-cards-header.profile-screen-header {
+    height: 280px;
+    min-height: 280px;
+    padding: 36px clamp(16px, 3vw, 40px) 0;
+}
+html #tab-panel-profile > .panel.overview-body-act.profile-screen-body {
+    padding-top: 0;
+    border-radius: 36px 36px 0 0;
+}
+html #tab-panel-profile .profile-identity { padding: 0 0 24px; }
+html #tab-panel-profile .profile-avatar {
+    position: relative;
+    z-index: 2;
+    width: 132px;
+    height: 132px;
+    margin-top: -92px;
+    border-width: 4px;
+    border-radius: 36px;
+    font-size: 40px;
+}
+html #tab-panel-profile .profile-identity h2 { margin-top: 24px; font-size: 28px; }
+html #tab-panel-profile .profile-identity p { font-size: 14px; }
 .profile-identity { display: flex; flex-direction: column; align-items: center; padding: 24px 0; text-align: center; }
 .profile-avatar {
     display: grid;
@@ -3018,7 +3039,7 @@ html.dark .profile-identity p { color: #94a3b8; }
 .profile-options-section h2 { margin: 0 0 12px; font-size: 14px; font-weight: 700; }
 .profile-options-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
     gap: 8px;
 }
 .profile-option {
@@ -3479,7 +3500,6 @@ html.dark .overview-utilization-track { background: #2a2b3c; }
 
 @media (min-width:639px) {
     html #app-shell main:has(#tab-panel-cards:not([hidden])) { padding-top: 0 !important; }
-    html #app-shell main:has(#tab-panel-cards:not([hidden])) > #no-cards-banner { display: none !important; }
     html #app-shell main:has(#tab-panel-cards:not([hidden])) > #tab-panel-cards { margin-top: 0 !important; }
     html #saved-cards-section {
         width: 100vw;
@@ -3803,19 +3823,20 @@ html.dark .overview-utilization-track { background: #2a2b3c; }
 
 @media (min-width:639px) {
     html #app-shell main:has(#tab-panel-budget:not([hidden])) { padding-top: 0 !important; }
-    html #app-shell main:has(#tab-panel-budget:not([hidden])) > #no-cards-banner { display: none !important; }
     html #app-shell main:has(#tab-panel-budget:not([hidden])) > #tab-panel-budget { margin-top: 0 !important; }
     html #app-shell main:has(#tab-panel-budget:not([hidden])) > .grid { margin-top: 0 !important; }
+    html #app-shell main:has(#tab-panel-profile:not([hidden])) { padding-top: 0 !important; }
+    html #app-shell main:has(#tab-panel-profile:not([hidden])) > #tab-panel-profile { margin-top: 0 !important; }
+    html #app-shell main:has(#tab-panel-profile:not([hidden])) > .grid { margin-top: 0 !important; }
     html #app-shell main:has(#tab-panel-transactions:not([hidden])) { padding-top: 0 !important; }
-    html #app-shell main:has(#tab-panel-transactions:not([hidden])) > #no-cards-banner { display: none !important; }
     html #app-shell main:has(#tab-panel-transactions:not([hidden])) > .grid { margin-top: 0 !important; }
     html #app-shell main:has(#tab-panel-insights:not([hidden])) { padding-top: 0 !important; }
-    html #app-shell main:has(#tab-panel-insights:not([hidden])) > #no-cards-banner { display: none !important; }
     html #app-shell main:has(#tab-panel-insights:not([hidden])) > .grid { margin-top: 0 !important; }
 
     html #tab-panel-budget .activity-screen-header.saved-cards-header,
     html #tab-panel-transactions .activity-screen-header.saved-cards-header,
-    html #tab-panel-insights .activity-screen-header.saved-cards-header {
+    html #tab-panel-insights .activity-screen-header.saved-cards-header,
+    html #tab-panel-profile .activity-screen-header.saved-cards-header {
         width: 100vw;
         max-width: 100vw;
         min-height: 0;
@@ -3829,7 +3850,8 @@ html.dark .overview-utilization-track { background: #2a2b3c; }
     }
     html #tab-panel-budget .activity-screen-header > div,
     html #tab-panel-transactions .activity-screen-header > div,
-    html #tab-panel-insights .activity-screen-header > div {
+    html #tab-panel-insights .activity-screen-header > div,
+    html #tab-panel-profile .activity-screen-header > div {
         width: 100%;
         margin: 0 auto;
     }
@@ -3840,7 +3862,8 @@ html.dark .overview-utilization-track { background: #2a2b3c; }
     }
     html #tab-panel-budget > .panel.overview-body-act,
     html #tab-panel-transactions > .panel.overview-body-act,
-    html #tab-panel-insights > .panel.overview-body-act {
+    html #tab-panel-insights > .panel.overview-body-act,
+    html #tab-panel-profile > .panel.overview-body-act {
         z-index: 1;
         width: 100vw;
         max-width: 100vw;

@@ -245,10 +245,6 @@
                 
             </section>
 
-            <div id="no-cards-banner" class="hidden bg-indigo-500/10 border border-indigo-500/25 rounded-2xl px-4 py-3 text-xs text-indigo-200">
-                👋 Welcome! Use <b>Add new</b> under Your cards to add your first card and unlock the dashboard, charts and best-card recommender.
-            </div>
-
             <div id="tab-panel-cards" class="tab-panel space-y-6" role="tabpanel" aria-labelledby="tab-cards" data-tab-panel="cards" hidden>
             <section id="saved-cards-section" class="panel p-5 scroll-mt-20">
                 <div class="saved-cards-header flex items-start justify-between gap-3 border-b border-[#1d2230]">
@@ -429,6 +425,9 @@
                                             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C6.48 3 2 6.81 2 11.5c0 2.07.88 3.96 2.34 5.42L3.5 21l4.44-1.82c1.25.53 2.63.82 4.06.82 5.52 0 10-3.81 10-8.5S17.52 3 12 3Zm-4 9.5a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm4 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm4 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/></svg>
                                         </button>
                                     </div>
+                                </div>
+                                <div id="no-cards-banner" class="hidden rounded-2xl border border-indigo-300/40 bg-indigo-400/15 px-4 py-3 text-xs text-indigo-100 no-cards-banner-sty" role="status" aria-live="polite">
+                                    👋 Welcome! Use <b>Add new</b> under Your cards to add your first card and unlock the dashboard, charts and best-card recommender.
                                 </div>
                                 <div class="overview-balance">
                                     <p>Balance</p>
@@ -771,54 +770,62 @@
                 </section>
             </div>
             <div id="tab-panel-profile" class="tab-panel profile-tab xl:col-span-12" role="tabpanel" aria-labelledby="tab-profile" data-tab-panel="profile" hidden>
-                <section class="panel profile-page">
-                    <h1 class="profile-page-title">Profile</h1>
-                    <div class="profile-identity">
-                        <span id="profile-avatar" class="profile-avatar" aria-hidden="true">G</span>
-                        <h2 id="profile-name">Guest</h2>
-                        <p id="profile-subtitle">Guest mode · This device</p>
-                    </div>
-                    <div class="profile-details-grid">
-                        <article class="profile-detail-card">
-                            <p>Member since</p>
-                            <strong id="profile-member-since">This device</strong>
-                        </article>
-                        <article class="profile-detail-card">
-                            <p>Account type</p>
-                            <strong id="profile-account-type">Local guest</strong>
-                        </article>
-                    </div>
-                    <div class="profile-actions">
-                        <button id="profile-sign-in-btn" type="button" onclick="openAuthGate()" class="profile-action-btn profile-action-primary">Sign in to sync</button>
-                        <button id="profile-set-pin-btn" type="button" onclick="openLoginPinSetup()" class="profile-action-btn hidden">Set login PIN</button>
-                        <button id="profile-change-password-btn" type="button" onclick="openChangePassword()" class="profile-action-btn hidden">Change password</button>
-                        <button id="profile-sign-out-btn" type="button" onclick="signOut()" class="profile-action-btn profile-action-secondary hidden">Sign out</button>
-                    </div>
-                    <section class="profile-options-section" aria-labelledby="profile-options-title">
-                        <h2 id="profile-options-title">Settings and tools</h2>
-                        <div class="profile-options-grid">
-                            <button id="profile-privacy-toggle" type="button" role="switch" aria-checked="false" class="profile-option" onclick="togglePrivacy()">
-                                <span>Privacy mode</span><span class="profile-option-switch" aria-hidden="true"></span>
-                            </button>
-                            <button id="profile-theme-toggle" type="button" role="switch" aria-checked="false" class="profile-option" onclick="toggleTheme()">
-                                <span>Theme</span><span class="profile-option-switch" aria-hidden="true"></span>
-                            </button>
-                            <button type="button" class="profile-option" onclick="openUtilityModal('recommender-modal')">Best Card Recommender</button>
-                            <button type="button" class="profile-option" onclick="openUtilityModal('import-modal')">Import Excel / CSV</button>
-                            <button type="button" class="profile-option" onclick="setActiveTab('cards')">Manage Cards</button>
-                            <button type="button" class="profile-option" onclick="exportBackup()">Export Backup</button>
-                            <label for="backup-file-input" class="profile-option">Import Backup</label>
-                            <button type="button" class="profile-option" onclick="exportDueDatesIcs()">Export Due Dates</button>
-                            <button type="button" class="profile-option" onclick="enableDueReminders()">Enable Due Reminders</button>
-                            <button type="button" class="profile-option" onclick="repairMissingCardLinks()">Fix Card Links</button>
-                            <button type="button" class="profile-option" onclick="setActiveTab('analytics')">Analytics</button>
-                            <button type="button" class="profile-option" onclick="setActiveTab('assistant')">AI Assistant</button>
-                            <button type="button" class="profile-option" onclick="ddInsights()">Insights</button>
-                            <button type="button" class="profile-option" onclick="ddOpenWithdrawalPlanner()">Withdrawal Planner</button>
-                            <button type="button" class="profile-option" onclick="spOpen()">Support &amp; Feedback</button>
-                            <button type="button" class="profile-option profile-option-danger" onclick="clearAllData()">Reset Data</button>
+                <div class="activity-screen-header saved-cards-header profile-screen-header flex items-start justify-between gap-3 border-b border-[#1d2230]">
+                    <div class="w-full">
+                        <div class="saved-cards-title-row flex items-center justify-between gap-3">
+                            <div class="saved-cards-title-group">
+                                <button type="button" class="saved-cards-back" onclick="setActiveTab('dashboard')" aria-label="Back to home" title="Back to home">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/><path d="M9 12h11"/></svg>
+                                </button>
+                                <h2 class="saved-cards-title text-[15px] font-semibold text-white">Profile</h2>
+                            </div>
                         </div>
-                    </section>
+                    </div>
+                </div>
+                <section class="panel overview-body-act profile-screen-body">
+                    <div class="profile-page">
+                        <div class="profile-identity">
+                            <span id="profile-avatar" class="profile-avatar" aria-hidden="true">G</span>
+                            <h2 id="profile-name">Guest</h2>
+                            <p id="profile-subtitle">Guest mode · This device</p>
+                        </div>
+                        <div class="profile-details-grid">
+                            <article class="profile-detail-card">
+                                <p>Member since</p>
+                                <strong id="profile-member-since">This device</strong>
+                            </article>
+                            <article class="profile-detail-card">
+                                <p>Account type</p>
+                                <strong id="profile-account-type">Local guest</strong>
+                            </article>
+                        </div>
+                        <div class="profile-actions">
+                            <button id="profile-sign-in-btn" type="button" onclick="openAuthGate()" class="profile-action-btn profile-action-primary">Sign in to sync</button>
+                            <button id="profile-set-pin-btn" type="button" onclick="openLoginPinSetup()" class="profile-action-btn hidden">Set login PIN</button>
+                            <button id="profile-change-password-btn" type="button" onclick="openChangePassword()" class="profile-action-btn hidden">Change password</button>
+                            <button id="profile-sign-out-btn" type="button" onclick="signOut()" class="profile-action-btn profile-action-secondary hidden">Sign out</button>
+                        </div>
+                        <section class="profile-options-section" aria-label="Settings and tools">
+                            <div class="profile-options-grid">
+                                <button id="profile-privacy-toggle" type="button" role="switch" aria-checked="false" class="profile-option" onclick="togglePrivacy()">
+                                    <span>Privacy mode</span><span class="profile-option-switch" aria-hidden="true"></span>
+                                </button>
+                                <button id="profile-theme-toggle" type="button" role="switch" aria-checked="false" class="profile-option" onclick="toggleTheme()">
+                                    <span>Theme</span><span class="profile-option-switch" aria-hidden="true"></span>
+                                </button>
+                                <button type="button" class="profile-option" onclick="openUtilityModal('recommender-modal')">Best Card Recommender</button>
+                                <button type="button" class="profile-option" onclick="openUtilityModal('import-modal')">Import Excel / CSV</button>
+                                <button type="button" class="profile-option" onclick="exportBackup()">Export Backup</button>
+                                <label for="backup-file-input" class="profile-option">Import Backup</label>
+                                <button type="button" class="profile-option" onclick="exportDueDatesIcs()">Export Due Dates</button>
+                                <button type="button" class="profile-option" onclick="enableDueReminders()">Enable Due Reminders</button>
+                                <button type="button" class="profile-option" onclick="repairMissingCardLinks()">Fix Card Links</button>
+                                <button type="button" class="profile-option" onclick="setActiveTab('assistant')">AI Assistant</button>
+                                <button type="button" class="profile-option" onclick="ddOpenWithdrawalPlanner()">Withdrawal Planner</button>
+                                <button type="button" class="profile-option profile-option-danger" onclick="clearAllData()">Reset Data</button>
+                            </div>
+                        </section>
+                    </div>
                 </section>
             </div>
         </main>
