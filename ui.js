@@ -161,9 +161,8 @@
                         activePointerId = event.pointerId;
                         swipeStartX = event.clientX;
                         swipeStartY = event.clientY;
-                        mobileTabList.setPointerCapture(event.pointerId);
                     });
-                    mobileTabList?.addEventListener('pointerup', (event) => {
+                    document.addEventListener('pointerup', (event) => {
                         if (event.pointerId !== activePointerId) return;
                         const dx = event.clientX - swipeStartX;
                         const dy = event.clientY - swipeStartY;
@@ -174,7 +173,7 @@
                         updateMobileTabPage(mobileTabPage + (dx < 0 ? 1 : -1));
                         window.setTimeout(() => { suppressTabClick = false; }, 500);
                     });
-                    mobileTabList?.addEventListener('pointercancel', () => { activePointerId = null; });
+                    document.addEventListener('pointercancel', () => { activePointerId = null; });
                     mobileTabList?.addEventListener('click', (event) => {
                         if (!suppressTabClick) return;
                         suppressTabClick = false;

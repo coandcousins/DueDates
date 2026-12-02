@@ -176,11 +176,21 @@
             return !!(card && card.disabled);
         }
 
+        function transactionMatchesCardFilter(t) {
+            if (activeCardFilter === 'ALL') return true;
+            if (String(t.cardName || '').trim() === activeCardFilter) return true;
+            const selectedCard = cards.find(card => card.name === activeCardFilter);
+            return !!selectedCard && txBelongsToCard(t, selectedCard);
+        }
+
         function transactionMatchesFilters(t) {
-            const matchesCard = (activeCardFilter === 'ALL' || t.cardName.trim() === activeCardFilter);
-            const matchesCategory = (selectedCategories.length === 0 || (t.category && selectedCategories.includes(t.category.trim())));
-            const matchesMonth = (selectedMonths.length === 0 || (t.date && selectedMonths.includes(t.date.substring(0, 7))));
-            const matchesSearch = (!searchQuery || (t.desc && t.desc.toLowerCase().includes(searchQuery.toLowerCase())));
+            const category = String(t.category || '').trim();
+            const date = String(t.date || '');
+            const description = String(t.desc || '');
+            const matchesCard = transactionMatchesCardFilter(t);
+            const matchesCategory = (selectedCategories.length === 0 || (category && selectedCategories.includes(category)));
+            const matchesMonth = (selectedMonths.length === 0 || selectedMonths.includes(date.substring(0, 7)));
+            const matchesSearch = (!searchQuery || description.toLowerCase().includes(searchQuery.toLowerCase()));
             const matchesType = (activeTypeFilter === 'ALL' || t.type === activeTypeFilter);
             const matchesHistoryPeriod = historyPeriodMatches(t);
             return matchesCard && matchesCategory && matchesMonth && matchesSearch && matchesType && matchesHistoryPeriod;
@@ -2008,9 +2018,6 @@
             document.getElementById('header-menu-dropdown').classList.add('hidden');
             setAuthMode('signin');
             document.getElementById('auth-gate').classList.remove('hidden');
-            if (window.location.protocol === 'file:') {
-                showAuthMessage('Sign-in requires opening this app from localhost or HTTPS. A file:// URL has no valid web origin.', 'info');
-            }
             document.getElementById('auth-email').focus();
         }
 
@@ -2388,6 +2395,52 @@
             }
         }
 
+        async function loadAllTransactions() {
+            const pageSize = 1000;
+            const rows = [];
+            let offset = 0;
+
+            while (true) {
+                let result;
+                try {
+                    result = await _supabase.from('transactions')
+                        .select('*')
+                        .order('id', { ascending: true })
+                        .range(offset, offset + pageSize - 1);
+                } catch (error) {
+                    if (!rows.length) throw error;
+                    console.error('Could not load all transaction pages:', error);
+                    showToast(`Only ${rows.length} transactions loaded; remaining transactions could not be fetched.`, {
+                        tone: 'error',
+                        duration: 10000
+                    });
+                    break;
+                }
+
+                if (result.error) {
+                    if (!rows.length) throw result.error;
+                    console.error('Could not load all transaction pages:', result.error.message);
+                    showToast(`Only ${rows.length} transactions loaded; remaining transactions could not be fetched: ${result.error.message}`, {
+                        tone: 'error',
+                        duration: 10000
+                    });
+                    break;
+                }
+
+                const page = result.data || [];
+                if (!page.length) break;
+                rows.push(...page);
+                offset += page.length;
+            }
+
+            const uniqueRows = new Map();
+            rows.forEach(row => {
+                const id = String(row.id);
+                if (!uniqueRows.has(id)) uniqueRows.set(id, row);
+            });
+            return [...uniqueRows.values()];
+        }
+
         async function initData() {
             try { await DDO.flush(); } catch (e) { console.warn('Offline sync:', e); }
             if (_supabase) {
@@ -2398,7 +2451,7 @@
                     cardError = error;
                 }
                 try {
-                    ({ data: dbTx, error: txError } = await _supabase.from('transactions').select('*'));
+                    dbTx = await loadAllTransactions();
                 } catch (error) {
                     txError = error;
                 }
@@ -4328,12 +4381,14 @@
         }
 
         async function clearAllData() {
-            const ok = await showConfirm('Clear all data?', 'This permanently deletes every stored card and transaction. This cannot be undone.', { confirmLabel: 'Clear Everything' });
+            const ok = await showConfirm('Clear all data?', 'This permanently deletes every stored card, transaction and saved card rule. This cannot be undone.', { confirmLabel: 'Clear Everything' });
             if (ok) {
                 if (_supabase) {
                     // Once RLS is enabled with the accompanying policies, these
                     // deletes are restricted to rows where user_id = auth.uid(),
                     // so this only ever clears the signed-in user's own data.
+                    await _supabase.from('card_rules').delete().eq('user_id', currentUserId);
+                    await _supabase.from('cashback_recon').delete().eq('user_id', currentUserId);
                     await _supabase.from('transactions').delete().neq('id', '0');
                     await _supabase.from('cards').delete().neq('id', '0');
                 }
@@ -5606,7 +5661,6 @@
             render();
             if (ok !== false) showToast(`AED ${formatAED(amount)} added to ${c.name}.`, { tone: 'success' });
         }
-
         function mobileCardHtml(c, balance, balanceLabel) {
             const theme = resolveCardColor(c.colorGradient);
             const ident = parseCardIdentity(c.name, { network: c.network, netVariant: c.netVariant, tier: c.tier });
@@ -5637,6 +5691,7 @@
                         </div>
                     </div>
                     ${mobileCardActionsHtml(c, 'account-card-actions')}
+                    ${mobileCardDetailsHtml(c, 'mobile-card-details-inline')}
                 </article>`;
         }
 
@@ -5645,45 +5700,129 @@
             const disabled = !!c.disabled;
             const primaryActions = isDebit(c)
                 ? `
-                    <button type="button" class="mobile-card-action" onclick="openCardTransfer('${c.id}', 'send')" aria-label="Send from ${escapeHtml(c.name)}" ${disabled ? 'disabled' : ''}>
+                    <button type="button" class="mobile-card-action mobile-card-action-send" onclick="openCardTransfer('${c.id}', 'send')" aria-label="Send from ${escapeHtml(c.name)}" ${disabled ? 'disabled' : ''}>
                         <span class="mobile-card-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span>
                         <span>Send</span>
                     </button>
-                    <button type="button" class="mobile-card-action" onclick="openCardTransfer('${c.id}', 'receive')" aria-label="Receive to ${escapeHtml(c.name)}" ${disabled ? 'disabled' : ''}>
+                    <button type="button" class="mobile-card-action mobile-card-action-receive" onclick="openCardTransfer('${c.id}', 'receive')" aria-label="Receive to ${escapeHtml(c.name)}" ${disabled ? 'disabled' : ''}>
                         <span class="mobile-card-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7 17 17M7 17h10V7"/></svg></span>
                         <span>Received</span>
                     </button>`
                 : `
-                    <button type="button" class="mobile-card-action" onclick="openCreditCardTransaction('${c.id}', 'Purchase')" aria-label="Purchase on ${escapeHtml(c.name)}" ${disabled ? 'disabled' : ''}>
+                    <button type="button" class="mobile-card-action mobile-card-action-purchase" onclick="openCreditCardTransaction('${c.id}', 'Purchase')" aria-label="Purchase on ${escapeHtml(c.name)}" ${disabled ? 'disabled' : ''}>
                         <span class="mobile-card-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h14l-2 10H9L7 7Z"/><path d="M7 7 6 4H3"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></svg></span>
                         <span>Purchase</span>
                     </button>
-                    <button type="button" class="mobile-card-action" onclick="openCreditCardTransaction('${c.id}', 'Repaid')" aria-label="Repaid on ${escapeHtml(c.name)}" ${disabled ? 'disabled' : ''}>
+                    <button type="button" class="mobile-card-action mobile-card-action-repaid" onclick="openCreditCardTransaction('${c.id}', 'Repaid')" aria-label="Repaid on ${escapeHtml(c.name)}" ${disabled ? 'disabled' : ''}>
                         <span class="mobile-card-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M5 20h14"/></svg></span>
                         <span>Repaid</span>
                     </button>`;
             return `
                 <div class="${actionClass}" aria-label="Card actions for ${escapeHtml(c.name)}">
                     ${primaryActions}
-                    <button type="button" class="mobile-card-action" onclick="toggleCardDisabled('${c.id}')" aria-label="${disabled ? 'Enable' : 'Disable'} ${escapeHtml(c.name)}">
+                    <button type="button" class="mobile-card-action ${disabled ? 'mobile-card-action-enable' : 'mobile-card-action-disable'}" onclick="toggleCardDisabled('${c.id}')" aria-label="${disabled ? 'Enable' : 'Disable'} ${escapeHtml(c.name)}">
                         <span class="mobile-card-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${disabled ? '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.8-1.6"/>' : '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'}</svg></span>
                         <span>${disabled ? 'Enable' : 'Disable'}</span>
                     </button>
-                    <button type="button" class="mobile-card-action" onclick="editCard('${c.id}')" aria-label="Edit ${escapeHtml(c.name)}">
+                    <button type="button" class="mobile-card-action mobile-card-action-edit" onclick="editCard('${c.id}')" aria-label="Edit ${escapeHtml(c.name)}">
                         <span class="mobile-card-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 5 3 3"/><path d="M4 20h4l11-11a2.1 2.1 0 0 0-4-4L4 16v4Z"/></svg></span>
                         <span>Edit</span>
                     </button>
-                    <button type="button" class="mobile-card-action" onclick="deleteCard('${c.id}')" aria-label="Delete ${escapeHtml(c.name)}">
+                    <button type="button" class="mobile-card-action mobile-card-action-delete" onclick="deleteCard('${c.id}')" aria-label="Delete ${escapeHtml(c.name)}">
                         <span class="mobile-card-action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg></span>
                         <span>Delete</span>
                     </button>
                 </div>`;
         }
 
+        function mobileCardDetailsHtml(c, slotClass = 'mobile-card-details-selected') {
+            if (!c) return `<div class="mobile-card-details-slot ${slotClass}"></div>`;
+            const today = localDateKey();
+            const monthKey = today.slice(0, 7);
+            const cardTransactions = cardTxList(c);
+            const monthTransactions = cardTransactions.filter(t => (t.date || '').startsWith(monthKey));
+            const outstanding = calculateOutstanding(cardTransactions, today, c);
+            const limit = Number(c.availableLimit) || 0;
+            const monthSpend = ddSum(monthTransactions.filter(t => isSpendKind(t.type)), t => t.amount);
+            const rates = c.rates && typeof c.rates === 'object' && !Array.isArray(c.rates) ? c.rates : {};
+            const topCategories = Object.keys(rates)
+                .map(category => ({ category: String(category).trim(), rate: cardRateFor(c, category) }))
+                .filter(item => item.category && item.rate > 0)
+                .sort((a, b) => b.rate - a.rate || a.category.localeCompare(b.category))
+                .slice(0, 3);
+            const row = (label, value, valueClass = '') => `
+                <div class="mobile-card-detail-row">
+                    <span>${label}</span>
+                    <strong class="${valueClass}">${value}</strong>
+                </div>`;
+            const pendingCashbackHtml = isDebit(c) ? '' : Object.entries(outstanding.cashbackPendingByDate)
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([date, amount]) => `
+                    <div class="mobile-card-pending-cashback">
+                        <span>Cashback · ${formatCashbackCreditDate(date)}</span>
+                        <strong>− ${formatAED(amount)}</strong>
+                    </div>`).join('');
+            const topCategoriesHtml = isDebit(c) ? '' : topCategories.length
+                ? `<div class="mobile-card-top-cashback">
+                    <h4>Top cashback categories</h4>
+                    ${topCategories.map(item => `
+                        <div class="mobile-card-category-row">
+                            <span>${escapeHtml(item.category)}</span>
+                            <strong>${fmtRate(item.rate)}%</strong>
+                        </div>`).join('')}
+                </div>`
+                : isDebit(c) ? '' : `<div class="mobile-card-top-cashback">
+                    <h4>Top cashback categories</h4>
+                    <p class="mobile-card-details-empty">No cashback categories configured.</p>
+                </div>`;
+            let detailRows;
+            if (isDebit(c)) {
+                const income = ddSum(
+                    monthTransactions.filter(t => txKind(t.type) === 'Repaid' || t.type === TRANSFER_IN_TYPE),
+                    t => t.amount
+                );
+                detailRows = `
+                    ${row('Spent this month', `AED ${formatAED(monthSpend)}`)}
+                    ${row('Income this month', `AED ${formatAED(income)}`)}`;
+            } else {
+                const spendPercent = limit > 0 ? monthSpend / limit * 100 : 0;
+                const rules = ddRule(c);
+                const caps = ddCaps(rules);
+                const overallCapLeft = caps.All === undefined
+                    ? null
+                    : Math.max(0, caps.All - ddSum(monthTransactions, t => t.cashback));
+                const minimumSpend = ddNum(rules.minSpend);
+                const qualifyingSpend = ddSum(
+                    monthTransactions.filter(t => isSpendKind(t.type)),
+                    t => t.amount
+                );
+                detailRows = `
+                    ${row('Remaining limit', `AED ${formatAED(limit - outstanding.outstanding)}`, limit - outstanding.outstanding < 0 ? 'is-negative' : '')}
+                    ${row('Spend this month', `AED ${formatAED(monthSpend)} · ${spendPercent.toFixed(1)}%`)}
+                    ${row('Outstanding after all pending cashback credits', `AED ${formatAED(outstanding.afterPending)}`)}
+                    ${overallCapLeft === null ? '' : `<p class="mobile-card-detail-note">AED ${formatAED(overallCapLeft)} cap left on overall monthly cashback</p>`}
+                    ${minimumSpend > 0 ? row('Min spend', `AED ${formatAED(qualifyingSpend)} / ${formatAED(minimumSpend)}`) : ''}`;
+            }
+
+            return `
+                <div class="mobile-card-details-slot ${slotClass}">
+                    <section class="mobile-card-details" aria-label="${isDebit(c) ? 'Debit' : 'Credit'} card details for ${escapeHtml(c.name)}">
+                        <h3>Card details</h3>
+                        <div class="mobile-card-detail-list">
+                            ${detailRows}
+                            ${pendingCashbackHtml}
+                        </div>
+                        ${topCategoriesHtml}
+                    </section>
+                </div>`;
+        }
+
         function updateMobileCardActions(gallery) {
             const track = gallery && gallery.querySelector('.mobile-card-track');
-            const actions = gallery && gallery.querySelector('.mobile-card-actions');
-            if (!track || !actions) return;
+            const galleryChildren = gallery ? [...gallery.children] : [];
+            const actions = galleryChildren.find(element => element.classList.contains('mobile-card-actions'));
+            const details = galleryChildren.find(element => element.classList.contains('mobile-card-details-selected'));
+            if (!track || !actions || !details) return;
 
             const center = track.getBoundingClientRect().left + track.clientWidth / 2;
             const selectedSlide = [...track.querySelectorAll('.mobile-card-slide')].reduce((nearest, slide) => {
@@ -5692,7 +5831,10 @@
                 return !nearest || distance < nearest.distance ? { slide, distance } : nearest;
             }, null);
             const card = selectedSlide && cards.find(item => String(item.id) === selectedSlide.slide.dataset.cardId);
-            if (card) actions.outerHTML = mobileCardActionsHtml(card);
+            if (card) {
+                actions.outerHTML = mobileCardActionsHtml(card);
+                details.outerHTML = mobileCardDetailsHtml(card, 'mobile-card-details-selected');
+            }
         }
 
         let mobileCardActionFrame = 0;
@@ -5965,7 +6107,7 @@
             container.innerHTML = shownCards.length ? tilesOut : `<div class="col-span-full text-center py-6 px-4 text-sm text-slate-500 dark:text-slate-400">${emptyTypeMessage}</div>`;
             if (mobileGallery) {
                 mobileGallery.innerHTML = shownCards.length
-                    ? `<div class="mobile-card-track" role="list" aria-label="Accounts">${mobileTiles.join('')}</div>${mobileCardActionsHtml(shownCards[0].card)}`
+                    ? `<div class="mobile-card-track" role="list" aria-label="Accounts">${mobileTiles.join('')}</div>${mobileCardActionsHtml(shownCards[0].card)}${mobileCardDetailsHtml(shownCards[0].card, 'mobile-card-details-selected')}`
                     : `<div class="mobile-card-empty">${emptyTypeMessage}</div>`;
                 const track = mobileGallery.querySelector('.mobile-card-track');
                 if (track) {
@@ -6176,11 +6318,12 @@
             const availableMonths = Array.from(new Set(
                 transactions
                     .filter(t => {
-                        const matchesCard = (activeCardFilter === 'ALL' || t.cardName.trim() === activeCardFilter);
-                        const matchesCategory = (selectedCategories.length === 0 || (t.category && selectedCategories.includes(t.category.trim())));
+                        const matchesCard = transactionMatchesCardFilter(t);
+                        const category = String(t.category || '').trim();
+                        const matchesCategory = (selectedCategories.length === 0 || (category && selectedCategories.includes(category)));
                         return matchesCard && matchesCategory;
                     })
-                    .map(t => t.date ? t.date.substring(0, 7) : '')
+                    .map(t => String(t.date || '').substring(0, 7))
                     .filter(Boolean)
             )).sort().reverse(); // newest first
 

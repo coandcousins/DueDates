@@ -2951,7 +2951,8 @@ html:not(.dark) .ai-chat-form input::placeholder { color: #94a3b8; }
         linear-gradient(145deg, #171526, #19152d 58%, #21153d);
 }
 .overview-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.overview-greeting { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.overview-greeting { display: flex; min-width: 0; align-items: center; gap: 12px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.overview-greeting:focus-visible { outline: 2px solid #a78bfa; outline-offset: 4px; border-radius: 8px; }
 .overview-heading-actions { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
 .overview-heading-action {
     display: grid;
@@ -3478,6 +3479,10 @@ html.dark .overview-utilization-track { background: #2a2b3c; }
     html:not(.dark) .mobile-tab.is-active { color: #4f46e5; border-color: transparent; background: transparent; }
     html.dark #log-fab { box-shadow: 0 0 0 4px rgba(17,19,33,.98), 0 6px 14px rgba(79,70,229,.4); }
 }
+@media (min-width: 1024px) {
+    #app-shell > header { display: block !important; }
+    #header-menu-btn { display: none !important; }
+}
 @media (prefers-reduced-motion: reduce) {
     .overview-action-icon, .overview-chart-bar, .overview-utilization-track span, .mobile-tab { transition: none; }
     .mobile-tab-track { transition: none; }
@@ -3817,11 +3822,82 @@ html.dark .overview-utilization-track { background: #2a2b3c; }
     html.dark .account-card-actions .mobile-card-action-icon { box-shadow: none; }
 }
 
+html .mobile-card-action-purchase .mobile-card-action-icon { border-color: transparent; background: #4338ca; color: #fff; }
+html .mobile-card-action-repaid .mobile-card-action-icon,
+html .mobile-card-action-receive .mobile-card-action-icon,
+html .mobile-card-action-enable .mobile-card-action-icon { border-color: transparent; background: #047857; color: #fff; }
+html .mobile-card-action-disable .mobile-card-action-icon { border-color: transparent; background: #b45309; color: #fff; }
+html .mobile-card-action-edit .mobile-card-action-icon,
+html .mobile-card-action-send .mobile-card-action-icon { border-color: transparent; background: #6d28d9; color: #fff; }
+html .mobile-card-action-edit .mobile-card-action-icon { border-color: transparent; background: #1d4ed8; color: #fff; }
+html .mobile-card-action-delete .mobile-card-action-icon { border-color: transparent; background: #b91c1c; color: #fff; }
+html .mobile-card-action-purchase:hover .mobile-card-action-icon { background: #4f46e5; }
+html .mobile-card-action-repaid:hover .mobile-card-action-icon,
+html .mobile-card-action-receive:hover .mobile-card-action-icon,
+html .mobile-card-action-enable:hover .mobile-card-action-icon { background: #059669; }
+html .mobile-card-action-disable:hover .mobile-card-action-icon { background: #d97706; }
+html .mobile-card-action-edit:hover .mobile-card-action-icon,
+html .mobile-card-action-edit:hover .mobile-card-action-icon { background: #2563eb; }
+html .mobile-card-action-send:hover .mobile-card-action-icon { background: #7c3aed; }
+html .mobile-card-action-delete:hover .mobile-card-action-icon { background: #dc2626; }
+
+.mobile-card-details {
+    width: min(100%, 850px);
+    box-sizing: border-box;
+    margin: 12px auto 20px;
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    background: #fff;
+    color: #334155;
+    font-size: 12px;
+    line-height: 1.5;
+}
+.mobile-card-details-inline { display: none; }
+.mobile-card-details-inline .mobile-card-details { width: 100%; margin: 0; }
+.mobile-card-details h3 { margin: 0 0 10px; font-size: 14px; font-weight: 700; }
+.mobile-card-detail-list { display: grid; gap: 8px; }
+.mobile-card-detail-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.mobile-card-detail-row > span { color: #64748b; }
+.mobile-card-detail-row > strong { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.mobile-card-detail-row .is-negative { color: #b91c1c; }
+.mobile-card-detail-note { margin: 0; color: #475569; font-size: 11px; font-weight: 600; }
+.mobile-card-pending-cashback {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: #d1fae5;
+    color: #047857;
+    font-size: 11px;
+    font-weight: 600;
+}
+.mobile-card-pending-cashback > span { min-width: 0; }
+.mobile-card-pending-cashback > strong { flex: none; font-variant-numeric: tabular-nums; }
+.mobile-card-top-cashback { display: grid; gap: 2px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2e8f0; }
+.mobile-card-top-cashback h4 { margin: 0 0 4px; font-size: 12px; font-weight: 700; }
+.mobile-card-category-row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid #f1f5f9; }
+.mobile-card-category-row > span { overflow-wrap: anywhere; }
+.mobile-card-category-row > strong { flex: none; font-variant-numeric: tabular-nums; }
+.mobile-card-details-empty { margin: 0; color: #64748b; font-size: 11px; }
+html.dark .mobile-card-details { border-color: #293244; background: #151a25; color: #e2e8f0; }
+html.dark .mobile-card-detail-row > span,
+html.dark .mobile-card-detail-note,
+html.dark .mobile-card-details-empty { color: #94a3b8; }
+html.dark .mobile-card-detail-row .is-negative { color: #f87171; }
+html.dark .mobile-card-pending-cashback { background: #064e3b; color: #6ee7b7; }
+html.dark .mobile-card-top-cashback { border-color: #293244; }
+html.dark .mobile-card-category-row { border-color: #293244; }
+
 @media (min-width:1024px) {
     html .mobile-card-slide { flex-basis: calc((100% - 48px) / 3); }
 }
 
 @media (min-width:639px) {
+    html .mobile-card-details-inline { display: block; }
+    html #mobile-cards-gallery > .mobile-card-details-selected { display: none !important; }
     html #app-shell main:has(#tab-panel-budget:not([hidden])) { padding-top: 0 !important; }
     html #app-shell main:has(#tab-panel-budget:not([hidden])) > #tab-panel-budget { margin-top: 0 !important; }
     html #app-shell main:has(#tab-panel-budget:not([hidden])) > .grid { margin-top: 0 !important; }

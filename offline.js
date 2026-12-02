@@ -57,7 +57,12 @@ const DDO = (() => {
             t.onabort = () => rej(t.error);
         });
     };
-    const keyOf = req => req.url + '|' + (req.headers.get('accept') || '');
+    const legacyKeyOf = req => req.url + '|' + (req.headers.get('accept') || '');
+    const keyOf = req => {
+        const range = req.headers.get('range');
+        const rangeUnit = req.headers.get('range-unit');
+        return legacyKeyOf(req) + (range ? `|${rangeUnit || 'items'}:${range}` : '');
+    };
     const tableOf = url => (url.match(/\/rest\/v1\/([a-z_]+)/) || [])[1];
 
     async function refreshExpiredSession() {
@@ -87,7 +92,9 @@ const DDO = (() => {
         }
         return true;
     }
-    function applyOutbox(rows, table, items) {
+    function applyOutbox(rows, table, items, req) {
+        const range = req && req.headers.get('range');
+        const canAppend = !range || /^0-/.test(range);
         for (const it of items) {
             if (tableOf(it.url) !== table) continue;
             const params = [...new URL(it.url).searchParams];
@@ -96,7 +103,8 @@ const DDO = (() => {
                 for (const row of (Array.isArray(body) ? body : [body])) {
                     if (!row) continue;
                     const i = rows.findIndex(r => String(r.id) === String(row.id));
-                    if (i >= 0) rows[i] = { ...rows[i], ...row }; else rows.push(row);
+                    if (i >= 0) rows[i] = { ...rows[i], ...row };
+                    else if (canAppend) rows.push(row);
                 }
             } else if (it.method === 'PATCH' && body) {
                 rows = rows.map(r => matches(r, params) ? { ...r, ...body } : r);
@@ -136,16 +144,27 @@ const DDO = (() => {
                 }
                 if (res.ok) {
                     const body = await res.clone().text();
-                    run('cache', 'readwrite', s => s.put({ status: res.status, ct: res.headers.get('content-type') || 'application/json', body }, keyOf(req))).catch(() => {});
+                    const cached = { status: res.status, ct: res.headers.get('content-type') || 'application/json', body };
+                    run('cache', 'readwrite', s => s.put(cached, keyOf(req))).catch(() => {});
+                    if (req.headers.get('range') && /^0-/.test(req.headers.get('range'))) {
+                        run('cache', 'readwrite', s => s.put(cached, legacyKeyOf(req))).catch(() => {});
+                    }
                 }
                 return res;
             } catch (err) {
-                const hit = await run('cache', 'readonly', s => s.get(keyOf(req))).catch(() => null);
+                let hit = await run('cache', 'readonly', s => s.get(keyOf(req))).catch(() => null);
+                if (!hit && req.headers.get('range') && /^0-/.test(req.headers.get('range'))) {
+                    hit = await run('cache', 'readonly', s => s.get(legacyKeyOf(req))).catch(() => null);
+                }
                 if (!hit) throw err;
+                console.warn(`Supabase ${tableOf(req.url) || 'data'} read failed; using cached data:`, err);
+                updateBanner(navigator.onLine
+                    ? 'Supabase unavailable · showing saved data'
+                    : 'Offline · showing saved data');
                 let body = hit.body;
                 const table = tableOf(req.url);
                 if (MERGE_TABLES.includes(table)) {
-                    try { body = JSON.stringify(applyOutbox(JSON.parse(body), table, await outboxAll())); } catch (e) { /* serve raw cache */ }
+                    try { body = JSON.stringify(applyOutbox(JSON.parse(body), table, await outboxAll(), req)); } catch (e) { /* serve raw cache */ }
                 }
                 return new Response(body, { status: hit.status, headers: { 'Content-Type': hit.ct } });
             }
@@ -194,7 +213,8 @@ const DDO = (() => {
     window.addEventListener('offline', () => updateBanner());
     window.addEventListener('online', async () => {
         const n = await flush();
-        if (n > 0) { try { await initData(); } catch (e) { console.warn(e); } updateBanner('Synced ' + n + ' change(s)'); setTimeout(() => updateBanner(), 2500); }
+        try { await initData(); } catch (e) { console.warn('Could not refresh data after reconnect:', e); }
+        if (n > 0) { updateBanner('Synced ' + n + ' change(s)'); setTimeout(() => updateBanner(), 2500); }
         else updateBanner();
     });
     window.addEventListener('DOMContentLoaded', () => updateBanner());

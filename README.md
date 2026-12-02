@@ -35,7 +35,7 @@ and `app.js` are different files. Windows hides this problem; Pages does not.
 | Part | Behaviour offline |
 |---|---|
 | App shell, libraries, fonts | Cached by `sw.js` on the first online visit |
-| Reading data | Every successful Supabase read is saved in the browser (IndexedDB) and shown when offline |
+| Reading data | Transaction history is fetched in pages so large histories are not cut off by Supabase's per-request row limit. Successful Supabase reads are saved in the browser (IndexedDB) and shown when offline. If a Supabase read fails, cached data is shown with a warning. When connectivity returns, backend data is refreshed even if no writes were queued. |
 | Adding / editing / deleting cards and transactions | Applied immediately in the app and queued; synced automatically when you are back online |
 | Login | If you were signed in on this device, the app opens using the stored session |
 | Status | A small pill in the bottom-left shows "Offline" and how many changes are waiting to sync |
