@@ -33,7 +33,7 @@
         .activity-trend-guide { stroke: rgba(255,255,255,.52); stroke-width: 1.5; stroke-dasharray: 6 6; }
         .activity-trend-point-halo { fill: #fff; }
         .activity-trend-point { fill: #b7ee3f; }
-        .activity-trend-label { fill: rgba(255,255,255,.64); font-family: Inter, sans-serif; font-size: 11px; }
+        .activity-trend-label, .statistics-screen-header .statistics-chart-label { fill: rgba(255,255,255,.64); font-family: Inter, sans-serif; font-size: 11px; }
         .activity-trend-label.is-selected { fill: #fff; font-weight: 700; }
         .activity-trend-interaction { fill: transparent; pointer-events: all; }
         .activity-trend-selection { pointer-events: none; }
@@ -125,27 +125,22 @@
         }
         .statistics-screen-header .saved-cards-back svg { width: 19px; height: 19px; }
         .statistics-hero-summary {
-            min-height: 17px;
-            margin: 14px 8px 0;
-            color: rgba(255,255,255,.88);
-            font-size: 11px;
-            font-weight: 600;
-            line-height: 1.4;
+            margin: 0;
         }
         .statistics-screen-header .statistics-chart {
-            height: 160px;
-            margin-top: 12px;
+            width: calc(100% + 32px);
+            height: 150px;
+            margin-top: 14px;
+            margin-left: -16px;
             padding: 0;
             scrollbar-width: none;
         }
         .statistics-screen-header .statistics-chart::-webkit-scrollbar { display: none; }
-        .statistics-screen-header .statistics-chart svg { height: 124px; }
-        .statistics-screen-header .statistics-chart-grid { stroke: rgba(255,255,255,.38); }
-        .statistics-screen-header .statistics-chart-line { stroke: rgba(255,255,255,.94); }
-        .statistics-screen-header .statistics-chart-labels { color: rgba(255,255,255,.64); }
+        .statistics-screen-header .statistics-chart svg { height: 150px; }
+        .statistics-screen-header .statistics-chart-area { fill: url(#statistics-trend-fill); }
+        .statistics-screen-header .statistics-chart-line { stroke: rgba(255,255,255,.94); stroke-width: 2.4; }
+        .statistics-screen-header .statistics-chart-label.is-selected { fill: #a99cff; font-weight: 700; }
         .statistics-screen-header .statistics-chart-point { fill: #b7ee3f; }
-        .statistics-chart-point-halo { fill: #fff; }
-        .statistics-chart-guide { stroke: rgba(255,255,255,.52); stroke-width: 1.5; stroke-dasharray: 6 6; }
         .statistics-screen-header .statistics-chart-hit-point:focus { fill: rgba(255,255,255,.16); stroke: #fff; }
         .statistics-screen-header .statistics-chart-tooltip rect { fill: #28223b; }
         .statistics-screen .statistics-card {
@@ -200,9 +195,9 @@
             font-weight: 700;
         }
         .statistics-segments button.active {
-            background: #172033;
+            background: #4f46e5;
             color: #fff;
-            box-shadow: 0 5px 14px rgba(15,23,42,.18);
+            box-shadow: 0 4px 12px rgba(79,70,229,.28);
         }
         .statistics-period-navigation {
             display: flex;
@@ -233,7 +228,6 @@
         .statistics-period-label small { color: #94a3b8; font-size: 9px; line-height: 1.2; }
         .statistics-chart { height: 160px; padding: 0 12px; overflow-x: auto; scrollbar-width: thin; }
         .statistics-chart svg { display: block; width: 100%; min-width: 0; height: 124px; overflow: visible; }
-        .statistics-chart-grid { fill: none; stroke: #edf0f5; stroke-width: 1; }
         .statistics-chart-line {
             fill: none;
             stroke: #1e293b;
@@ -266,14 +260,6 @@
         .statistics-chart-tooltip rect { fill: #172033; filter: drop-shadow(0 2px 5px rgba(15,23,42,.18)); }
         .statistics-chart-tooltip text { fill: #fff; font-size: 7px; font-weight: 600; }
         .statistics-chart-tooltip-amount { font-size: 8px !important; font-weight: 700 !important; }
-        .statistics-chart-labels {
-            display: grid;
-            grid-template-columns: repeat(6, 1fr);
-            margin-top: -2px;
-            color: #94a3b8;
-            font-size: 10px;
-            text-align: center;
-        }
         .statistics-spending {
             border-top: 1px solid #eef0f5;
             min-height: 150px;
@@ -307,9 +293,8 @@
         .stats-empty { margin: 12px 0; color: #94a3b8; font-size: 12px; text-align: center; }
         html.dark .statistics-card { background: #111321; color: #f8fafc; box-shadow: 0 24px 70px rgba(0,0,0,.35); }
         html.dark .statistics-segments { background: #1a1d2d; }
-        html.dark .statistics-segments button.active { background: #eef2ff; color: #172033; }
+        html.dark .statistics-segments button.active { background: #4f46e5; color: #fff; }
         html.dark .statistics-period-arrow { background: #252938; color: #e2e8f0; border-color: rgba(148,163,184,.12); }
-        html.dark .statistics-chart-grid { stroke: #2a2d3d; }
         html.dark .statistics-chart-line { stroke: #dbe4f0; }
         html.dark .statistics-chart-hit-point:focus { fill: rgba(219,228,240,.18); stroke: #dbe4f0; }
         html.dark .statistics-chart-point { fill: #dbe4f0; }
@@ -1551,6 +1536,10 @@
         }
         #tx-submit-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); box-shadow: 0 10px 20px rgba(5,150,105,.26); }
         #expense-form > div:last-child button[type="button"] { border-radius: .85rem; }
+        @keyframes mobile-modal-slide-up {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
         @media (max-width: 480px) {
             #tx-modal { align-items: flex-end; padding: .5rem; }
             #tx-modal > div { max-height: 94dvh; border-radius: 1.35rem 1.35rem .9rem .9rem; }
@@ -1561,6 +1550,7 @@
         }
         @media (prefers-reduced-motion: reduce) {
             #expense-form input, #expense-form select, #tx-submit-btn { transition: none; }
+            #tx-modal-panel, #card-modal-panel { animation: none !important; }
         }
         #card-modal-panel { background-image: linear-gradient(160deg, rgba(99,102,241,.055), transparent 35%); }
         #card-form > .card-field {
@@ -1617,22 +1607,23 @@
         #card-form #cancel-edit-btn { border-radius: .9rem; }
         @media (max-width: 639px) {
             html #card-modal {
-                align-items: stretch;
-                justify-content: stretch;
+                align-items: flex-end;
+                justify-content: center;
                 width: 100vw;
                 max-width: 100vw;
+                height: 100vh;
+                height: 100dvh;
                 overflow: hidden;
                 padding: 0 !important;
-                -webkit-backdrop-filter: none !important;
-                backdrop-filter: none !important;
+                -webkit-backdrop-filter: blur(3px);
+                backdrop-filter: blur(3px);
             }
-            html:not(.dark) #card-modal { background: #f8fafc !important; }
-            html.dark #card-modal { background: #0b0d13 !important; }
+            html:not(.dark) #card-modal { background: rgba(15,23,42,.28) !important; }
+            html.dark #card-modal { background: rgba(0,0,0,.42) !important; }
             html #card-modal-panel {
                 display: flex;
                 width: 100%;
-                height: 100vh;
-                height: 100dvh;
+                height: auto;
                 max-width: none;
                 max-height: 100vh;
                 max-height: 100dvh;
@@ -1641,8 +1632,9 @@
                 margin: 0;
                 padding: 0;
                 border: 0;
-                border-radius: 0;
+                border-radius: 1.35rem 1.35rem 0 0;
                 box-shadow: none;
+                animation: mobile-modal-slide-up .28s cubic-bezier(.2,.8,.2,1) both;
             }
             html:not(.dark) #card-modal-panel {
                 border: 0 !important;
@@ -1675,7 +1667,7 @@
                 position: sticky;
                 z-index: 2;
                 bottom: -16px;
-                margin: auto -16px calc(-16px - env(safe-area-inset-bottom));
+                margin: 0 -16px calc(-16px - env(safe-area-inset-bottom));
                 padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
                 border-top: 1px solid rgba(148,163,184,.24);
                 background: rgba(248,250,252,.96);
@@ -1962,24 +1954,23 @@
         html [class*="max-h-[90vh]"] { max-height: 90vh; max-height: 90dvh; }
         @media (max-width: 639px) {
             html #tx-modal {
-                align-items: stretch;
-                justify-content: stretch;
+                align-items: flex-end;
+                justify-content: center;
                 width: 100vw;
                 max-width: 100vw;
                 height: 100vh;
                 height: 100dvh;
                 overflow: hidden;
                 padding: 0 !important;
-                -webkit-backdrop-filter: none !important;
-                backdrop-filter: none !important;
+                -webkit-backdrop-filter: blur(3px);
+                backdrop-filter: blur(3px);
             }
-            html:not(.dark) #tx-modal { background: #f8fafc !important; }
-            html.dark #tx-modal { background: #0b0d13 !important; }
+            html:not(.dark) #tx-modal { background: rgba(15,23,42,.28) !important; }
+            html.dark #tx-modal { background: rgba(0,0,0,.42) !important; }
             html #tx-modal-panel {
                 display: flex;
                 width: 100%;
-                height: 100vh;
-                height: 100dvh;
+                height: auto;
                 max-width: none;
                 max-height: 100vh;
                 max-height: 100dvh;
@@ -1988,8 +1979,9 @@
                 margin: 0;
                 padding: 0;
                 border: 0;
-                border-radius: 0;
+                border-radius: 1.35rem 1.35rem 0 0;
                 box-shadow: none;
+                animation: mobile-modal-slide-up .28s cubic-bezier(.2,.8,.2,1) both;
             }
             html:not(.dark) #tx-modal-panel {
                 border: 0 !important;
@@ -2025,7 +2017,7 @@
                 position: sticky;
                 z-index: 2;
                 bottom: -16px;
-                margin: auto -16px calc(-16px - env(safe-area-inset-bottom));
+                margin: 0 -16px calc(-16px - env(safe-area-inset-bottom));
                 padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
                 border-top: 1px solid rgba(148,163,184,.24);
                 background: rgba(248,250,252,.96);
@@ -2303,7 +2295,7 @@
             }
             html:not(.dark) .insights-table tbody tr { border-color: #e2e8f0; background: #fff; }
             html:not(.dark) .insights-table tbody td::before { color: #64748b; }
-            html .insights-credit-health > div:first-child { text-align: center; }
+            
             html .insights-credit-health .insights-table { display: table; }
             html .insights-credit-health .insights-table thead {
                 position: static;
@@ -2463,6 +2455,8 @@
 
         /* ---- Scroll lock while a popup is open (see script at end of page) ---- */
         html.dd-scroll-locked { overflow-y: scroll; }
+        html.dd-scroll-locked:has(#tx-modal:not(.hidden)),
+        html.dd-scroll-locked:has(#card-modal:not(.hidden)) { overflow-y: hidden; }
         html.dd-scroll-locked body { position: fixed; left: 0; right: 0; width: 100%; overflow: hidden; }
         [id$="-modal"], #dd-wp-multi, #auth-gate, .dd-glass-overlay, .dd-glass-panel, div[id$="-modal"] > div[class] { overscroll-behavior: contain; }
 

@@ -127,6 +127,7 @@
         let financialPeriod = 'week';
         let financialPeriodSelection = { week: '', month: '', ytd: '' };
         let financialPeriodOptions = { week: [], month: [], ytd: [] };
+        let financialChartResizeObserver = null;
         const overviewPeriods = { credit: 'week', debit: 'week' };
         let overviewWalletSlide = 0;
         let currentReportTransactions = [];
@@ -1405,7 +1406,7 @@
             document.getElementById('exp-category-wrapper').classList.toggle('hidden', isTransfer);
             document.getElementById('exp-amount-category-row').classList.toggle('grid-cols-1', isTransfer);
             document.getElementById('exp-amount-category-row').classList.toggle('grid-cols-2', !isTransfer);
-            document.getElementById('exp-fee-cashback-row').classList.toggle('hidden', isTransfer);
+            syncRepaidLabel();
             document.getElementById('exp-emi-wrapper').classList.toggle('hidden', isTransfer);
             if (isTransfer) {
                 document.getElementById('exp-service').value = '0';
@@ -1847,16 +1848,14 @@
         function syncRepaidLabel() {
             const sel = document.getElementById('exp-card');
             const opt = document.querySelector('#exp-type option[value="Repaid"]');
-            if (!sel || !opt) return;
+            if (!sel) return;
             const debit = isDebit(cards.find(c => String(c.id) === String(sel.value)));
-            opt.textContent = debit ? 'Deposit / top-up' : 'Repaid';
-            const row = document.getElementById('exp-fee-cashback-row');
-            if (row) {
-                row.style.display = debit ? 'none' : '';
-                if (debit) {
-                    document.getElementById('exp-service').value = '';
-                    document.getElementById('exp-cashback').value = '0.00';
-                }
+            if (opt) opt.textContent = debit ? 'Deposit / top-up' : 'Repaid';
+            const feeCashbackRow = document.getElementById('exp-fee-cashback-row');
+            if (feeCashbackRow) feeCashbackRow.classList.toggle('hidden', transactionEntryKind !== 'expense' || debit);
+            if (debit) {
+                document.getElementById('exp-service').value = '';
+                document.getElementById('exp-cashback').value = '0.00';
             }
         }
         ['exp-card'].forEach(id => {
@@ -2994,7 +2993,7 @@
             }
 
             populateTransactionCategorySelect();
-            setTransactionEntryKind(transactionEntryKind);
+            setTransactionEntryKind(transactionEntryKind || (prefillLast ? 'expense' : ''));
             syncRepaidLabel();
             calculateDynamicCashback();
             // Description is the next thing that needs typing (date/type/card already have
@@ -3991,6 +3990,7 @@
                 ensureCardOption(cardMatch);
                 document.getElementById('exp-card').value = cardMatch.id;
             }
+            syncRepaidLabel();
 
             syncCategoryState(tx.type);
             document.getElementById('exp-category').value = tx.category || '';
@@ -4071,6 +4071,7 @@
             if (cardMatch && [...document.getElementById('exp-card').options].some(o => o.value === String(cardMatch.id))) {
                 document.getElementById('exp-card').value = cardMatch.id;
             }
+            syncRepaidLabel();
 
             syncCategoryState(tx.type);
             document.getElementById('exp-category').value = tx.category || '';
@@ -4342,6 +4343,43 @@
             a.click();
             a.remove();
             URL.revokeObjectURL(url);
+        }
+
+        function exportBackupXlsx() {
+            if (typeof XLSX === 'undefined') {
+                showToast('Excel export is unavailable. Reload the app and try again.', { tone: 'error' });
+                return;
+            }
+
+            try {
+                const transactionHeaders = ['Date', 'Card', 'Type', 'Description', 'Category', 'Amount', 'Service Charge', 'Cashback', 'Notes'];
+                const transactionRows = transactions.map(t => [
+                    t.date, t.cardName, t.type, t.desc, t.category || '', t.amount,
+                    t.serviceCharge || 0, t.cashback || 0, t.notes || ''
+                ]);
+                const transactionsSheet = XLSX.utils.aoa_to_sheet([transactionHeaders, ...transactionRows]);
+                transactionsSheet['!cols'] = [14, 24, 20, 32, 20, 14, 16, 14, 32].map(wch => ({ wch }));
+
+                const cardHeaders = ['ID', 'Name', 'Type', 'Available Limit', 'Statement Day', 'Payment Day', 'Cashback Credit Mode', 'Cashback Credit Day', 'Cashback Rates', 'Network', 'Network Level', 'Tier', 'Last 4 Digits', 'Color', 'Default', 'Disabled'];
+                const cardRows = cards.map(card => [
+                    card.id, card.name, card.cardType, card.availableLimit, card.statementDay || '',
+                    card.paymentDay || '', card.cashbackCreditMode || '', card.cashbackCreditDay || '',
+                    JSON.stringify(card.rates || {}), card.network || '', card.netVariant || '',
+                    card.tier || '', card.last4 || '', card.colorGradient || '',
+                    card.isDefault ? 'Yes' : 'No', card.disabled ? 'Yes' : 'No'
+                ]);
+                const cardsSheet = XLSX.utils.aoa_to_sheet([cardHeaders, ...cardRows]);
+                cardsSheet['!cols'] = [38, 28, 12, 18, 16, 14, 22, 20, 48, 16, 18, 18, 14, 24, 12, 12].map(wch => ({ wch }));
+
+                const workbook = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(workbook, transactionsSheet, 'Transactions');
+                XLSX.utils.book_append_sheet(workbook, cardsSheet, 'Cards');
+                XLSX.writeFile(workbook, `cashback-tracker-export-${new Date().toISOString().slice(0, 10)}.xlsx`);
+                showToast('Exported transactions and cards to Excel.', { tone: 'success' });
+            } catch (error) {
+                console.error('Excel export failed:', error);
+                showToast(`Could not export Excel file: ${error.message || error}`, { tone: 'error', duration: 8000 });
+            }
         }
 
         document.getElementById('backup-file-input').addEventListener('change', (e) => {
@@ -7467,6 +7505,8 @@
         function renderFinancialPerformance(monthlyData, categoryMap, totalSpend) {
             const report = document.getElementById('financial-performance-report');
             if (!report) return;
+            const existingChartWidth = report.querySelector('.statistics-chart')?.clientWidth;
+            const chartWidth = Math.max(1, Math.round(existingChartWidth || 320));
 
             const now = new Date();
             const currentMonth = localMonthKey(now);
@@ -7597,6 +7637,9 @@
             const catBar = (index, count) => index === 0 ? 'fp-bar-top' : (count >= 3 && index === count - 1) ? 'fp-bar-low' : 'fp-bar-mid';
             const shownCats = categories.slice(0, 6);
             let chartBins;
+            const allRangeStart = monthKeys[0] || currentMonth;
+            const latestRecordedMonth = monthKeys[monthKeys.length - 1] || currentMonth;
+            const allRangeEnd = latestRecordedMonth > currentMonth ? latestRecordedMonth : currentMonth;
             if (financialPeriod === 'week') {
                 const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
                 const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
@@ -7616,7 +7659,7 @@
                     const date = new Date(selectedWeekStart.getFullYear(), selectedWeekStart.getMonth(), selectedWeekStart.getDate() + index);
                     const key = localDateKey(date);
                     return {
-                        label: date.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 1),
+                        label: date.toLocaleDateString(undefined, { weekday: 'short' }),
                         start: key,
                         end: key,
                         active: date >= selectedWeekActiveStart && date <= selectedWeekActiveEnd
@@ -7625,7 +7668,9 @@
             } else if (financialPeriod === 'month') {
                 const [selectedYear, selectedMonth] = (activePeriodOption ? activePeriodOption.key : currentMonth).split('-').map(Number);
                 const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
-                const labeledDays = new Set([1, 4, 8, 12, 16, 20, 24, 26, daysInMonth]);
+                const labeledDays = new Set([1]);
+                for (let day = 6; day <= daysInMonth; day += 5) labeledDays.add(day);
+                labeledDays.add(daysInMonth);
                 chartBins = Array.from({ length: daysInMonth }, (_, index) => {
                     const day = index + 1;
                     const date = localDateKey(new Date(selectedYear, selectedMonth - 1, day));
@@ -7647,18 +7692,20 @@
                     };
                 });
             } else if (financialPeriod === 'all') {
-                const allMonths = [...new Set(availableTransactions.map(transaction => dateKeyOf(transaction).slice(0, 7)))].sort();
-                const monthKeys = allMonths.length ? allMonths : [currentMonth];
-                chartBins = monthKeys.map(monthKey => {
-                    const [year, month] = monthKey.split('-').map(Number);
-                    const firstDay = new Date(year, month - 1, 1);
-                    const lastDay = new Date(year, month, 0);
-                    return {
+                const [startYear, startMonth] = allRangeStart.split('-').map(Number);
+                const [endYear, endMonth] = allRangeEnd.split('-').map(Number);
+                chartBins = [];
+                for (let monthDate = new Date(startYear, startMonth - 1, 1);
+                    monthDate <= new Date(endYear, endMonth - 1, 1);
+                    monthDate = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 1)) {
+                    const firstDay = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
+                    const lastDay = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0);
+                    chartBins.push({
                         label: firstDay.toLocaleDateString(undefined, { month: 'short', year: '2-digit' }),
                         start: localDateKey(firstDay),
                         end: localDateKey(lastDay)
-                    };
-                });
+                    });
+                }
             } else {
                 const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
                 chartBins = Array.from({ length: Math.ceil(daysInMonth / 7) }, (_, index) => {
@@ -7671,7 +7718,6 @@
                     };
                 });
             }
-            const chartMinWidth = financialPeriod === 'all' ? chartBins.length * 48 : 0;
             const chartValues = chartBins.map(bin => bin.active === false ? null : periodTransactions.reduce((sum, transaction) => {
                 const date = String(transaction.date || '').slice(0, 10);
                 return date >= bin.start && date <= bin.end && isSpendKind(transaction.type)
@@ -7679,28 +7725,22 @@
                     : sum;
             }, 0));
             const chartMax = Math.max(...chartValues.filter(value => value !== null), 1);
+            const chartBaseline = 118;
             const chartPoints = chartValues.map((value, index) => {
-                if (value === null) return null;
-                const x = 20 + index * (280 / Math.max(chartValues.length - 1, 1));
-                const y = 130 - (value / chartMax) * 92;
-                return { x, y };
+                const x = chartValues.length === 1 ? chartWidth / 2 : index * (chartWidth / (chartValues.length - 1));
+                const y = chartBaseline - ((value || 0) / chartMax) * 90;
+                return { x, y, active: value !== null };
             });
-            const plottedPoints = chartPoints.filter(Boolean);
+            const plottedPoints = chartPoints;
             const chartPath = plottedPoints.reduce((path, point, index, points) => {
                 if (index === 0) return `M ${point.x},${point.y}`;
                 const previous = points[index - 1];
-                const before = points[index - 2] || previous;
-                const next = points[index + 1] || point;
-                const control1 = {
-                    x: previous.x + (point.x - before.x) / 6,
-                    y: previous.y + (point.y - before.y) / 6
-                };
-                const control2 = {
-                    x: point.x - (next.x - previous.x) / 6,
-                    y: point.y - (next.y - previous.y) / 6
-                };
-                return `${path} C ${control1.x},${control1.y} ${control2.x},${control2.y} ${point.x},${point.y}`;
+                const middleX = (previous.x + point.x) / 2;
+                return `${path} C ${middleX},${previous.y} ${middleX},${point.y} ${point.x},${point.y}`;
             }, '');
+            const chartAreaPath = chartPath && plottedPoints.length
+                ? `${chartPath} L ${plottedPoints[plottedPoints.length - 1].x},${chartBaseline} L ${plottedPoints[0].x},${chartBaseline} Z`
+                : '';
             const chartTooltipLabels = chartBins.map(bin => {
                 if (financialPeriod === 'week') {
                     return new Date(`${bin.start}T00:00:00`).toLocaleDateString(undefined, {
@@ -7734,23 +7774,46 @@
                 (selectedIndex < 0 || value > chartValues[selectedIndex])
                     ? index
                     : selectedIndex, -1);
-            const initialChartPoint = initialChartIndex >= 0 ? chartPoints[initialChartIndex] : null;
             const initialChartSummary = initialChartIndex >= 0
                 ? `${chartTooltipLabels[initialChartIndex]} · AED ${formatAED(chartValues[initialChartIndex])}`
                 : `No spending for this period · AED ${formatAED(0)}`;
-            const chartSelectionHtml = initialChartPoint ? `
-                <line class="statistics-chart-guide" x1="${initialChartPoint.x}" y1="${initialChartPoint.y}" x2="${initialChartPoint.x}" y2="130"></line>
-                <circle class="statistics-chart-point-halo" cx="${initialChartPoint.x}" cy="${initialChartPoint.y}" r="7"></circle>
-                <circle class="statistics-chart-point" cx="${initialChartPoint.x}" cy="${initialChartPoint.y}" r="4"></circle>` : '';
+            const lastActiveChartIndex = chartPoints.reduce((lastIndex, point, index) => point.active ? index : lastIndex, -1);
+            const selectedChartIndex = initialChartIndex >= 0 ? initialChartIndex : lastActiveChartIndex;
+            const chartLabelIndexes = new Set();
+            if (financialPeriod === 'week') {
+                chartBins.forEach((_, index) => chartLabelIndexes.add(index));
+            } else if (financialPeriod === 'month') {
+                chartBins.forEach((bin, index) => {
+                    if (bin.label) chartLabelIndexes.add(index);
+                });
+            } else {
+                const tickCount = Math.min(7, chartBins.length);
+                for (let tick = 0; tick < tickCount; tick++) {
+                    chartLabelIndexes.add(tickCount === 1
+                        ? Math.floor((chartBins.length - 1) / 2)
+                        : Math.round(tick * (chartBins.length - 1) / (tickCount - 1)));
+                }
+            }
             const chartInteractivePathHtml = chartPath
                 ? `<path class="statistics-chart-hit-line" d="${chartPath}" aria-hidden="true"></path>`
                 : '';
             const chartHitPointsHtml = chartPoints.map((point, index) => {
-                if (!point) return '';
+                if (!point.active) return '';
                 const amountLabel = `AED ${formatAED(chartValues[index])}`;
                 const ariaLabel = `${chartTooltipLabels[index]}, ${amountLabel}`;
-                const hitRadius = financialPeriod === 'month' ? 3 : 11;
+                const hitRadius = financialPeriod === 'month' || financialPeriod === 'all' ? 3 : 11;
                 return `<circle class="statistics-chart-hit-point" data-chart-index="${index}" cx="${point.x}" cy="${point.y}" r="${hitRadius}" tabindex="0" role="button" aria-label="${escapeHtml(ariaLabel)}"></circle>`;
+            }).join('');
+            const chartLabelsHtml = chartBins.map((bin, index) => {
+                if (!chartLabelIndexes.has(index)) return '';
+                const x = chartBins.length === 1 ? chartWidth / 2 : index * (chartWidth / (chartBins.length - 1));
+                const textAnchor = chartBins.length > 1 && index === 0
+                    ? 'start'
+                    : chartBins.length > 1 && index === chartBins.length - 1
+                        ? 'end'
+                        : 'middle';
+                const selectedClass = financialPeriod === 'week' && index === selectedChartIndex ? ' is-selected' : '';
+                return `<text class="statistics-chart-label${selectedClass}" data-chart-index="${index}" x="${x}" y="149" text-anchor="${textAnchor}">${escapeHtml(bin.label)}</text>`;
             }).join('');
             const singlePointHtml = plottedPoints.length === 1
                 ? `<circle cx="${plottedPoints[0].x}" cy="${plottedPoints[0].y}" r="3" class="statistics-chart-point"></circle>`
@@ -7775,7 +7838,7 @@
                 const [year, month] = key.split('-').map(Number);
                 return `${new Date(year, month - 1, 1).toLocaleDateString(undefined, { month: 'short' })} '${String(year).slice(-2)}`;
             };
-            const allRangeLabel = `${formatShortMonthYear(monthKeys[0] || currentMonth)} - ${formatShortMonthYear(currentMonth)}`;
+            const allRangeLabel = `${formatShortMonthYear(allRangeStart)} - ${formatShortMonthYear(allRangeEnd)}`;
             const periodNavigationHtml = financialPeriod === 'all' ? `
                 <div class="statistics-period-navigation" role="group" aria-label="Available date range">
                     <button type="button" class="statistics-period-arrow" aria-label="Previous date range" disabled>
@@ -7809,15 +7872,21 @@
                                     <button type="button" class="saved-cards-back" onclick="setActiveTab('dashboard')" aria-label="Back to home" title="Back to home">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/><path d="M9 12h11"/></svg>
                                     </button>
-                                    <h2 id="statistics-title" class="saved-cards-title">Statistics</h2>
+                                    <h2 id="statistics-title" class="saved-cards-title">Overview</h2>
                                 </div>
                             </div>
-                            <p class="statistics-hero-summary">${escapeHtml(initialChartSummary)}</p>
+                            <p class="statistics-hero-summary sr-only" aria-live="polite">${escapeHtml(initialChartSummary)}</p>
                             <div class="statistics-chart" aria-live="polite">
-                                <svg viewBox="0 0 320 150" preserveAspectRatio="none" aria-label="Interactive spending trend" style="${chartMinWidth ? `min-width:${chartMinWidth}px` : ''}">
-                                    <polyline class="statistics-chart-grid" points="20,130 300,130"></polyline>
+                                <svg viewBox="0 0 ${chartWidth} 150" preserveAspectRatio="none" aria-label="Interactive spending trend">
+                                    <defs>
+                                        <linearGradient id="statistics-trend-fill" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stop-color="#fff" stop-opacity=".24"></stop>
+                                            <stop offset="100%" stop-color="#fff" stop-opacity="0"></stop>
+                                        </linearGradient>
+                                    </defs>
+                                    <path class="statistics-chart-area" d="${chartAreaPath}"></path>
                                     <path class="statistics-chart-line" d="${chartPath}"></path>
-                                    <g class="statistics-chart-selection" aria-hidden="true">${chartSelectionHtml}</g>
+                                    ${chartLabelsHtml}
                                     ${chartInteractivePathHtml}
                                     ${chartHitPointsHtml}
                                     ${singlePointHtml}
@@ -7827,7 +7896,6 @@
                                         <text class="statistics-chart-tooltip-amount" x="0" y="25" text-anchor="middle"></text>
                                     </g>
                                 </svg>
-                                <div class="statistics-chart-labels" style="grid-template-columns:repeat(${chartBins.length}, minmax(0, 1fr));${chartMinWidth ? `min-width:${chartMinWidth}px` : ''}">${chartBins.map(bin => `<span>${escapeHtml(bin.label)}</span>`).join('')}</div>
                             </div>
                         </div>
                     </div>
@@ -7853,10 +7921,19 @@
             const chartContainer = report.querySelector('.statistics-chart');
             const chartSvg = chartContainer && chartContainer.querySelector('svg');
             const tooltip = chartSvg && chartSvg.querySelector('.statistics-chart-tooltip');
+            if (financialChartResizeObserver) financialChartResizeObserver.disconnect();
+            if (chartContainer && typeof ResizeObserver !== 'undefined') {
+                financialChartResizeObserver = new ResizeObserver(entries => {
+                    const width = entries.length ? Math.round(entries[0].contentRect.width) : 0;
+                    if (!width || width === chartWidth) return;
+                    financialChartResizeObserver.disconnect();
+                    renderFinancialPerformance(monthlyData, categoryMap, totalSpend);
+                });
+                financialChartResizeObserver.observe(chartContainer);
+            }
             if (chartContainer && chartSvg && tooltip) {
                 let tooltipPinned = false;
                 const tooltipMeasureContext = document.createElement('canvas').getContext('2d');
-                const selection = chartSvg.querySelector('.statistics-chart-selection');
                 const heroSummary = report.querySelector('.statistics-hero-summary');
                 const measureTooltipText = element => {
                     const svgWidth = element.getComputedTextLength();
@@ -7868,16 +7945,17 @@
                 const hideChartTooltip = () => tooltip.setAttribute('visibility', 'hidden');
                 const selectChartPoint = index => {
                     const point = chartPoints[index];
-                    if (!point) return;
-                    selection.innerHTML = `
-                        <line class="statistics-chart-guide" x1="${point.x}" y1="${point.y}" x2="${point.x}" y2="130"></line>
-                        <circle class="statistics-chart-point-halo" cx="${point.x}" cy="${point.y}" r="7"></circle>
-                        <circle class="statistics-chart-point" cx="${point.x}" cy="${point.y}" r="4"></circle>`;
+                    if (!point || !point.active) return;
                     heroSummary.textContent = `${chartTooltipLabels[index]} · AED ${formatAED(chartValues[index])}`;
+                    if (financialPeriod === 'week') {
+                        chartSvg.querySelectorAll('.statistics-chart-label').forEach(label => {
+                            label.classList.toggle('is-selected', Number(label.dataset.chartIndex) === index);
+                        });
+                    }
                 };
                 const showChartTooltip = index => {
                     const point = chartPoints[index];
-                    if (!point) return;
+                    if (!point || !point.active) return;
                     selectChartPoint(index);
                     const label = tooltip.querySelector('.statistics-chart-tooltip-label');
                     const amount = tooltip.querySelector('.statistics-chart-tooltip-amount');
@@ -7887,7 +7965,7 @@
                     const width = Math.ceil(Math.max(measureTooltipText(label), measureTooltipText(amount)) + 14);
                     background.setAttribute('x', String(-width / 2));
                     background.setAttribute('width', String(width));
-                    const centerX = Math.max(width / 2 + 2, Math.min(318 - width / 2, point.x));
+                    const centerX = Math.max(width / 2 + 2, Math.min(chartWidth - 2 - width / 2, point.x));
                     tooltip.setAttribute('transform', `translate(${centerX} ${Math.max(2, point.y - 42)})`);
                     tooltip.setAttribute('visibility', 'visible');
                 };
@@ -7901,7 +7979,7 @@
                     let nearestIndex = -1;
                     let nearestDistance = Infinity;
                     chartPoints.forEach((point, index) => {
-                        if (!point) return;
+                        if (!point.active) return;
                         const distance = Math.abs(point.x - localCursor.x);
                         if (distance < nearestDistance) {
                             nearestIndex = index;

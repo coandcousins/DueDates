@@ -194,6 +194,7 @@
                             <button onclick="document.getElementById('header-menu-dropdown').classList.add('hidden'); openUtilityModal('import-modal')" class="flex lg:hidden w-full text-left px-4 py-2 text-sm rounded-lg hover:bg-white/5 transition">📥 Import Excel / CSV</button>
                             <button onclick="document.getElementById('header-menu-dropdown').classList.add('hidden'); setActiveTab('cards')" class="flex lg:hidden w-full text-left px-4 py-2 text-sm rounded-lg hover:bg-white/5 transition">💳 Manage Cards</button>
                             <button onclick="exportBackup()" class="w-full text-left px-4 py-2 text-sm rounded-lg hover:bg-white/5 transition">📤 Export Backup</button>
+                            <button onclick="exportBackupXlsx()" class="w-full text-left px-4 py-2 text-sm rounded-lg hover:bg-white/5 transition">📊 Export XLSX</button>
                             <label for="backup-file-input" class="block w-full text-left px-4 py-2 rounded-lg text-sm hover:bg-white/5 transition cursor-pointer">📥 Import Backup</label>
                             <button onclick="exportDueDatesIcs()" class="w-full text-left px-4 py-2 text-sm rounded-lg hover:bg-white/5 transition">📅 Export Due Dates</button>
                             <button onclick="enableDueReminders()" class="w-full text-left px-4 py-2 text-sm rounded-lg hover:bg-white/5 transition">🔔 Enable Due Reminders</button>
@@ -592,15 +593,20 @@
                                                 <button type="button" class="saved-cards-back" onclick="setActiveTab('dashboard')" aria-label="Back to home" title="Back to home">
                                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/><path d="M9 12h11"/></svg>
                                                 </button>
-                                                <h2 id="statistics-title" class="saved-cards-title">Statistics</h2>
+                                                <h2 id="statistics-title" class="saved-cards-title">Overview</h2>
                                             </div>
                                         </div>
-                                        <p class="statistics-hero-summary">No spending for this period · AED 0.00</p>
+                                        <p class="statistics-hero-summary sr-only" aria-live="polite">No spending for this period · AED 0.00</p>
                                         <div class="statistics-chart" aria-live="polite">
                                             <svg viewBox="0 0 320 150" preserveAspectRatio="none" role="img" aria-label="No spending data">
-                                                <polyline class="statistics-chart-grid" points="20,130 300,130"></polyline>
+                                                <text class="statistics-chart-label" x="0" y="149" text-anchor="start">Sun</text>
+                                                <text class="statistics-chart-label" x="53.333" y="149" text-anchor="middle">Mon</text>
+                                                <text class="statistics-chart-label" x="106.667" y="149" text-anchor="middle">Tue</text>
+                                                <text class="statistics-chart-label" x="160" y="149" text-anchor="middle">Wed</text>
+                                                <text class="statistics-chart-label" x="213.333" y="149" text-anchor="middle">Thu</text>
+                                                <text class="statistics-chart-label" x="266.667" y="149" text-anchor="middle">Fri</text>
+                                                <text class="statistics-chart-label is-selected" x="320" y="149" text-anchor="end">Sat</text>
                                             </svg>
-                                            <div class="statistics-chart-labels" style="grid-template-columns:repeat(7, minmax(0, 1fr))"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
                                         </div>
                                     </div>
                                 </div>
@@ -816,6 +822,7 @@
                                 <button type="button" class="profile-option" onclick="openUtilityModal('recommender-modal')">Best Card Recommender</button>
                                 <button type="button" class="profile-option" onclick="openUtilityModal('import-modal')">Import Excel / CSV</button>
                                 <button type="button" class="profile-option" onclick="exportBackup()">Export Backup</button>
+                                <button type="button" class="profile-option" onclick="exportBackupXlsx()">Export XLSX</button>
                                 <label for="backup-file-input" class="profile-option">Import Backup</label>
                                 <button type="button" class="profile-option" onclick="exportDueDatesIcs()">Export Due Dates</button>
                                 <button type="button" class="profile-option" onclick="enableDueReminders()">Enable Due Reminders</button>
@@ -851,9 +858,9 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M6.5 13h2l2-5 3 9 2.2-6H18"/></svg>
                     <span>Activity</span>
                 </button>
-                <button id="tab-analytics" type="button" role="tab" aria-label="Analytics" aria-selected="false" aria-controls="tab-panel-analytics" data-tab-target="analytics" class="mobile-tab">
+                <button id="tab-analytics" type="button" role="tab" aria-label="Overview" aria-selected="false" aria-controls="tab-panel-analytics" data-tab-target="analytics" class="mobile-tab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7.5 17v-5M12 17V7.5M16.5 17v-7"/><path d="M7.5 9.5h.01M12 6h.01M16.5 8h.01"/></svg>
-                    <span>Statistic</span>
+                    <span>Overview</span>
                 </button>
                 <button id="tab-insights" type="button" role="tab" aria-label="Insights" aria-selected="false" aria-controls="tab-panel-insights" data-tab-target="insights" onclick="ddInsights(undefined, false)" class="mobile-tab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9M9 19V5M14 19v-7M19 19V3"/><path d="M2 19h20"/></svg>
@@ -1230,14 +1237,16 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3" id="exp-fee-cashback-row">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase mb-1">Service Fee</label>
-                        <input type="number" step="0.01" id="exp-service" placeholder="0.00" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-600 placeholder-slate-400 dark:placeholder-slate-500">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase mb-1">Cashback</label>
-                        <input type="number" step="0.01" id="exp-cashback" placeholder="0.00" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-600 placeholder-slate-400 dark:placeholder-slate-500">
+                <div id="exp-fee-cashback-row" class="hidden">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase mb-1">Service Fee</label>
+                            <input type="number" step="0.01" id="exp-service" placeholder="0.00" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-600 placeholder-slate-400 dark:placeholder-slate-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase mb-1">Cashback</label>
+                            <input type="number" step="0.01" id="exp-cashback" placeholder="0.00" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-600 placeholder-slate-400 dark:placeholder-slate-500">
+                        </div>
                     </div>
                 </div>
 
