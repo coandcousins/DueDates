@@ -96,13 +96,23 @@ Until it is run, the app still works: it remembers debit cards on that device on
 
 A custom transaction type behaves like a built-in one, so its amount lands in the right section of balances, outstanding, charts and reports.
 
-- When you add a type (Settings, or *+ Add new type...* in the transaction form) you must pick one radio button under **Feels like**: **Purchase** or **Repaid**. Nothing is pre-selected, and the type is not added until you choose.
+- When you add a type in Settings, you must pick one radio button under **Feels like**: **Purchase** or **Repaid**. Nothing is pre-selected, and the type is not added until you choose.
   Example: **Annual Fee -> Purchase**, **Deposit -> Repaid**.
 - Already configured types are not listed in the settings window; their choice is kept.
 - Types without a saved choice (made before this existed, or created by a CSV import) are stored and shown but not counted.
 - EMI plans stay limited to the real **Purchase** type.
 
 Database: `shared_options.behaves_like` (already in `duedates_full_setup.sql`; for an existing database run `duedates_update_debit_and_types.sql` once).
+
+## Transaction entry kind
+
+The transaction form saves the selected **Income**, **Expense**, or **Transfer** choice separately as `transactions.entry_kind`. The detailed `transactions.type` value (such as `Purchase` or `Repaid`) remains available for existing balance and report calculations.
+
+For an existing Supabase database, add the column once:
+
+```sql
+alter table transactions add column if not exists entry_kind text check (entry_kind in ('income', 'expense', 'transfer'));
+```
 
 ## Updating the app
 

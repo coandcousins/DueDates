@@ -918,11 +918,75 @@
             const [year, month, day] = dateKey.split('-').map(Number);
             return new Date(year, month - 1, day).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
         }
-        function isCashbackCredited(tx, asOfDate, card = resolveCardForTransaction(tx)) {
-            const creditDate = cashbackCreditDate(tx, card);
+        function isCashbackCredited(tx, asOfDate, card = resolveCardForTransaction(tx), qualification = null) {
+            const resolvedCard = card || resolveCardForTransaction(tx);
+            if (resolvedCard && !isImmediateCashbackTransaction(tx) && (parseFloat(tx.cashback) || 0) !== 0) {
+                const cashbackQualification = qualification || cardCashbackQualification(cardTxList(resolvedCard), resolvedCard, asOfDate);
+                if (cashbackQualification.required) {
+                    const releaseDate = cashbackQualification.releaseDateByTransaction.get(tx);
+                    return !!releaseDate && releaseDate <= asOfDate;
+                }
+            }
+            const creditDate = cashbackCreditDate(tx, resolvedCard);
             return !!creditDate && creditDate <= asOfDate;
         }
+        function cardCashbackQualification(txList, card, asOfDate) {
+            const minimumSpend = card && !isDebit(card) ? parseFloat(ddRule(card).minSpend) || 0 : 0;
+            const qualification = { required: minimumSpend > 0, releaseDateByTransaction: new Map() };
+            if (!qualification.required) return qualification;
+
+            const months = new Map();
+            txList.forEach(tx => {
+                const date = tx.date || '';
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > asOfDate) return;
+                const month = date.slice(0, 7);
+                if (!months.has(month)) months.set(month, { spend: 0, spendTransactions: [], cashbackTransactions: [] });
+                const entry = months.get(month);
+                if (isSpendKind(tx.type)) {
+                    entry.spend += parseFloat(tx.amount) || 0;
+                    entry.spendTransactions.push(tx);
+                }
+                if (!isImmediateCashbackTransaction(tx) && (parseFloat(tx.cashback) || 0) !== 0) {
+                    entry.cashbackTransactions.push(tx);
+                }
+            });
+
+            let heldCashbackTransactions = [];
+            [...months.keys()].sort().forEach(month => {
+                const entry = months.get(month);
+                heldCashbackTransactions.push(...entry.cashbackTransactions);
+                if (entry.spend < minimumSpend) return;
+
+                let cumulativeSpend = 0;
+                let qualifyingDate = '';
+                entry.spendTransactions.sort((a, b) => a.date.localeCompare(b.date)).some(tx => {
+                    cumulativeSpend += parseFloat(tx.amount) || 0;
+                    if (cumulativeSpend >= minimumSpend) {
+                        qualifyingDate = tx.date;
+                        return true;
+                    }
+                    return false;
+                });
+                if (!qualifyingDate) return;
+
+                const releasedTransactions = heldCashbackTransactions;
+                heldCashbackTransactions = [];
+                releasedTransactions.forEach(tx => {
+                    const creditDate = cashbackCreditDate(tx, card);
+                    const releaseDate = creditDate > qualifyingDate ? creditDate : qualifyingDate;
+                    qualification.releaseDateByTransaction.set(tx, releaseDate);
+                });
+            });
+            return qualification;
+        }
+        function cardCashbackEligibilityByCard(asOfDate) {
+            return new Map(cards.map(card => [
+                String(card.id),
+                cardCashbackQualification(cardTxList(card), card, asOfDate)
+            ]));
+        }
         function calculateOutstanding(txList, asOfDate = localDateKey(), card = null) {
+            const qualification = cardCashbackQualification(txList, card, asOfDate);
             const r = { purchases: 0, withdrawals: 0, fees: 0, repaid: 0, transferOut: 0, transferIn: 0, cashbackCredited: 0, cashbackPending: 0, cashbackPendingByDate: {} };
 
             txList.forEach(t => {
@@ -944,7 +1008,11 @@
                 if (immediateCashback) {
                     r.cashbackCredited += amount;
                 } else {
-                    const creditDate = cashbackCreditDate(t, card || undefined);
+                    const releaseDate = qualification.required && cashback !== 0
+                        ? qualification.releaseDateByTransaction.get(t)
+                        : null;
+                    if (qualification.required && cashback !== 0 && !releaseDate) return;
+                    const creditDate = releaseDate || cashbackCreditDate(t, card || undefined);
                     if (creditDate && creditDate <= asOfDate) r.cashbackCredited += cashback;
                     else if (date && date <= asOfDate) {
                         r.cashbackPending += cashback;
@@ -1283,7 +1351,7 @@
                 ? `<option value="">Select type...</option>${types.map(type => `<option value="${escapeHtml(type)}">${escapeHtml(type)}</option>`).join('')}<option value="__add_new_type__">+ Add new type...</option>`
                 : '<option value="">Choose transaction kind first</option>';
             select.disabled = !hasTransactionType;
-            select.required = hasTransactionType;
+            select.required = false;
             if (types.some(type => type === selected)) select.value = selected;
             else select.value = transactionEntryKind === 'income' ? 'Repaid' : transactionEntryKind === 'expense' ? 'Purchase' : '';
         }
@@ -1330,9 +1398,7 @@
             document.querySelectorAll('input[name="entry-kind"]').forEach(input => {
                 input.checked = input.value === transactionEntryKind;
             });
-            document.getElementById('exp-date-type-row').classList.toggle('grid-cols-1', isTransfer);
-            document.getElementById('exp-date-type-row').classList.toggle('grid-cols-2', !isTransfer);
-            document.getElementById('exp-type-wrapper').classList.toggle('hidden', isTransfer);
+            document.getElementById('exp-type-wrapper').classList.add('hidden');
             document.getElementById('exp-card-wrapper').classList.toggle('hidden', isTransfer);
             document.getElementById('exp-transfer-cards').classList.toggle('hidden', !isTransfer);
             document.getElementById('exp-card').required = isEntry;
@@ -1363,6 +1429,9 @@
         function entryKindForType(type) {
             if (isTransferType(type)) return 'transfer';
             return ['Repaid', 'Cashback'].includes(txKind(type)) ? 'income' : 'expense';
+        }
+        function normalizeTransactionEntryKind(kind) {
+            return ['income', 'expense', 'transfer'].includes(kind) ? kind : '';
         }
 
         // Merge a list of saved types/categories into the live in-memory lists.
@@ -2490,6 +2559,7 @@
                         cardName: t.card_name,
                         cardId: t.card_id || undefined, // present once the card_id column + SQL migration are applied
                         type: t.type,
+                        entryKind: normalizeTransactionEntryKind(t.entry_kind),
                         desc: t.description,
                         category: t.category,
                         amount: t.amount,
@@ -2514,6 +2584,10 @@
                 transactions = JSON.parse(localStorage.getItem('cb_transactions')) || [];
             }
             await loadCustomSettings();
+            transactions = transactions.map(transaction => ({
+                ...transaction,
+                entryKind: normalizeTransactionEntryKind(transaction.entryKind) || entryKindForType(transaction.type)
+            }));
             const optionSync = await syncUsedSharedOptions(
                 transactions.map(transaction => transaction.category),
                 transactions.map(transaction => transaction.type)
@@ -2678,6 +2752,7 @@
             return true;
         }
 
+        let warnedMissingEntryKindColumn = false;
         let warnedMissingEmiColumns = false;
         async function _saveTransactionToDBImpl(t) {
             if (_supabase) {
@@ -2687,6 +2762,7 @@
                     card_name: t.cardName,
                     card_id: t.cardId || null,
                     type: t.type,
+                    entry_kind: normalizeTransactionEntryKind(t.entryKind) || entryKindForType(t.type),
                     description: t.desc,
                     category: t.category,
                     amount: t.amount,
@@ -2708,11 +2784,20 @@
                 // exist yet (migration not run), drop just that group of columns and retry
                 // rather than failing the whole save.
                 let succeeded = false;
-                for (let attempt = 0; attempt < 3; attempt++) {
+                for (let attempt = 0; attempt < 4; attempt++) {
                     const { error } = await _supabase.from('transactions').upsert(payload, { onConflict: 'id' });
                     if (!error) { succeeded = true; break; }
 
                     const msg = error.message || '';
+                    if (/entry_kind/i.test(msg) && 'entry_kind' in payload) {
+                        delete payload.entry_kind;
+                        if (!warnedMissingEntryKindColumn) {
+                            warnedMissingEntryKindColumn = true;
+                            alert('Transaction saved, but Income / Expense / Transfer could not be stored in Supabase yet. Run this once in the Supabase SQL editor, then save the entry again:\n\n' +
+                                  "alter table transactions add column if not exists entry_kind text check (entry_kind in ('income', 'expense', 'transfer'));");
+                        }
+                        continue;
+                    }
                     if (/card_id/i.test(msg) && 'card_id' in payload) {
                         delete payload.card_id;
                         continue;
@@ -3608,6 +3693,7 @@
                 cardName: sourceCard.name,
                 cardId: sourceCard.id,
                 type: TRANSFER_OUT_TYPE,
+                entryKind: 'transfer',
                 desc: description,
                 category: '',
                 amount,
@@ -3621,6 +3707,7 @@
                 cardName: destinationCard.name,
                 cardId: destinationCard.id,
                 type: TRANSFER_IN_TYPE,
+                entryKind: 'transfer',
                 desc: description,
                 category: '',
                 amount,
@@ -3774,6 +3861,7 @@
                 cardName: selectedCard ? selectedCard.name : 'Unknown',
                 cardId: selectedCard ? selectedCard.id : undefined,
                 type,
+                entryKind: transactionEntryKind,
                 desc,
                 category,
                 amount,
@@ -3812,6 +3900,7 @@
                         cardName: txObj.cardName,
                         cardId: txObj.cardId,
                         type: 'Purchase',
+                        entryKind: 'expense',
                         desc: feeDesc,
                         category: 'Service Fee',
                         amount: emiCalc.chargeAmount,
@@ -3891,7 +3980,7 @@
             document.getElementById('editing-tx-id').value = tx.id;
             document.getElementById('editing-transfer-peer-id').value = '';
             document.getElementById('exp-date').value = tx.date;
-            setTransactionEntryKind(entryKindForType(tx.type));
+            setTransactionEntryKind(normalizeTransactionEntryKind(tx.entryKind) || entryKindForType(tx.type));
             document.getElementById('exp-type').value = tx.type;
             document.getElementById('exp-desc').value = tx.desc;
             document.getElementById('exp-amount').value = tx.amount || '';
@@ -3971,7 +4060,7 @@
             document.getElementById('editing-tx-id').value = ""; // blank = this creates a NEW transaction, not an edit
             document.getElementById('editing-transfer-peer-id').value = '';
             document.getElementById('exp-date').value = new Date().toISOString().slice(0, 10);
-            setTransactionEntryKind(entryKindForType(tx.type));
+            setTransactionEntryKind(normalizeTransactionEntryKind(tx.entryKind) || entryKindForType(tx.type));
             document.getElementById('exp-type').value = tx.type;
             document.getElementById('exp-desc').value = tx.desc;
             document.getElementById('exp-amount').value = tx.amount || '';
@@ -5208,9 +5297,8 @@
         function ddInsights(target, navigate = true) {
             target = ddNum(target) || 30;
             const act = activeCards().filter(c => c.cardType !== 'debit'), now = new Date(), ym = localDateKey().slice(0, 7);
-            const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1), pym = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
-            const recon = ddLoad('dd-recon'), dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), d = now.getDate();
-            let tl = 0, to = 0, projectedSpendTotal = 0, projectedCashbackTotal = 0, pay = '', fc = '', rc = '';
+            const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), d = now.getDate();
+            let tl = 0, to = 0, projectedSpendTotal = 0, projectedCashbackTotal = 0, pay = '', fc = '';
             act.forEach(c => {
                 const lim = ddNum(c.availableLimit), out = Math.max(0, calculateOutstanding(cardTxList(c), localDateKey(), c).outstanding), txs = cardTxList(c), r = ddRule(c);
                 tl += lim; to += out;
@@ -5236,9 +5324,6 @@
                     </div>
                     ${lim ? `<div class="mt-3 h-1 overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full ${projectedUtilization >= 97 ? 'bg-rose-400' : 'bg-indigo-400'}" style="width:${projectedUtilization}%"></div></div>` : ''}
                 </article>`;
-                const exp = ddSum(txs.filter(t => (t.date || '').startsWith(pym)), t => t.cashback), got = (recon[c.id] || {})[pym];
-                const diff = got === undefined || got === '' ? null : ddNum(got) - exp;
-                rc += `<tr class="border-t border-white/5"><td data-label="Card" class="py-3 pr-3 font-medium text-slate-200">${escapeHtml(c.name)}</td><td data-label="Expected" class="py-3 pr-3 mono text-xs text-slate-300">AED ${formatAED(exp)}</td><td data-label="Received" class="py-3 pr-3"><label class="sr-only" for="recon-${escapeHtml(c.id)}">Cashback received for ${escapeHtml(c.name)}</label><input id="recon-${escapeHtml(c.id)}" type="number" step="0.01" min="0" value="${got ?? ''}" onchange="ddSaveRecon('${c.id}','${pym}',this.value)" placeholder="Enter amount" class="w-28 rounded-lg border border-white/10 bg-black/20 px-2 py-1.5 text-xs text-slate-100 placeholder:text-slate-600"></td><td data-label="Difference" class="py-3 text-right mono text-xs ${diff !== null && Math.abs(diff) > .01 ? 'text-rose-300' : 'text-emerald-300'}">${diff === null ? '—' : (diff > 0 ? '+' : '') + formatAED(diff)}</td></tr>`;
                 const yt = txs.filter(t => (t.date || '').startsWith(String(now.getFullYear())));
                 c._yr = ddSum(yt, t => t.cashback);
                 c._ys = ddSum(yt.filter(t => txKind(t.type) === 'Purchase'), t => t.amount);
@@ -5247,7 +5332,7 @@
             const cats = {}; transactions.filter(t => txKind(t.type) === 'Purchase' && (t.date || '').startsWith(String(now.getFullYear()))).forEach(t => { const k = t.category || 'Uncategorised'; cats[k] = (cats[k] || 0) + ddNum(t.amount); });
             const totalCashback = ddSum(act, c => c._yr), totalYearSpend = ddSum(act, c => c._ys);
             const topCategories = Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 5);
-            const section = (eyebrow, title, description, content) => `<section class="mt-6 rounded-2xl border border-white/[.07] bg-white/[.02] p-4 sm:p-5">
+            const section = (eyebrow, title, description, content, className = '') => `<section class="mt-6 rounded-2xl border border-white/[.07] bg-white/[.02] p-4 sm:p-5 ${className}">
                 <div class="mb-4"><p class="text-[10px] font-semibold uppercase tracking-[.18em] text-indigo-300/80">${eyebrow}</p><h4 class="mt-1 text-base font-semibold text-slate-100">${title}</h4>${description ? `<p class="mt-1 text-xs text-slate-500">${description}</p>` : ''}</div>${content}</section>`;
             const table = (headers, rows) => act.length
                 ? `<div class="insights-table-wrap"><table class="insights-table w-full min-w-0 text-left text-xs"><thead><tr class="text-[10px] uppercase tracking-wider text-slate-500">${headers.map((header, index) => `<th class="pb-2 font-medium ${index === headers.length - 1 ? 'text-right' : ''}">${header}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`
@@ -5272,9 +5357,8 @@
                     <div class="rounded-xl border border-emerald-400/15 bg-emerald-400/[.05] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-400">Available credit</p><p class="mono mt-2 text-lg font-semibold text-emerald-200">AED ${formatAED(availableCredit)}</p><p class="mt-1 text-[10px] text-slate-500">Of AED ${formatAED(tl)} total limit</p></div>
                     <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-400">Month-end cashback</p><p class="mono mt-2 text-lg font-semibold text-emerald-300">AED ${formatAED(projectedCashbackTotal)}</p><p class="mt-1 text-[10px] text-slate-500">Projected from month-to-date</p></div>
                 </div>
-                ${section('Credit health', 'Utilization & payoff', 'Estimate the payment needed to bring each card down to your target utilization.', `<div class="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-white/[.06] bg-black/10 p-3"><label for="dd-target" class="text-xs text-slate-400">Target utilization</label><div class="flex items-center gap-2"><input id="dd-target" type="number" min="1" max="100" step="1" value="${target}" class="w-20 rounded-lg border border-white/10 bg-black/20 px-2 py-1.5 text-sm text-slate-100"><span class="text-xs text-slate-500">%</span><button type="button" onclick="ddInsights(document.getElementById('dd-target').value, false)" class="rounded-lg bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/25">Update</button></div><span class="ml-auto text-[10px] text-slate-500">Portfolio average: ${overallUtilization.toFixed(0)}%</span></div>${table(['Card', 'Current utilization', 'Payment to target'], pay)}`)}
+                ${section('Credit health', 'Utilization & payoff', 'Estimate the payment needed to bring each card down to your target utilization.', `<div class="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-white/[.06] bg-black/10 p-3"><label for="dd-target" class="text-xs text-slate-400">Target utilization</label><div class="flex items-center gap-2"><input id="dd-target" type="number" min="1" max="100" step="1" value="${target}" class="w-20 rounded-lg border border-white/10 bg-black/20 px-2 py-1.5 text-sm text-slate-100"><span class="text-xs text-slate-500">%</span><button type="button" onclick="ddInsights(document.getElementById('dd-target').value, false)" class="rounded-lg bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/25">Update</button></div><span class="ml-auto text-[10px] text-slate-500">Portfolio average: ${overallUtilization.toFixed(0)}%</span></div>${table(['Card', 'Current utilization', 'Payment to target'], pay)}`, 'insights-credit-health')}
                 ${section('Month-end projection', 'Spend & cashback forecast', 'Estimates month-end totals by extending current daily spend and cashback through the remaining days.', fc ? `<div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-400/10 bg-indigo-400/[.04] px-4 py-3"><span class="text-xs text-slate-400">Projected portfolio spend</span><span class="mono text-sm font-semibold text-indigo-200">AED ${formatAED(projectedSpendTotal)}</span></div><div class="grid gap-3 md:grid-cols-2">${fc}</div>` : '<p class="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-xs text-slate-500">Add an active card to see a month-end forecast.</p>')}
-                ${section('Cashback tracking', `Reconciliation · ${pym}`, 'Compare last month’s expected cashback with the amount received from your bank.', table(['Card', 'Expected', 'Received', 'Difference'], rc))}
                 ${section('Year in review', String(now.getFullYear()), 'Your cashback and spending highlights for this year.', yearSummary)}`;
             const insightsContent = document.getElementById('insights-content');
             if (!insightsContent) throw new Error('Insights screen container is missing.');
@@ -5775,13 +5859,14 @@
                     <h4>Top cashback categories</h4>
                     <p class="mobile-card-details-empty">No cashback categories configured.</p>
                 </div>`;
-            let detailRows;
+            let detailRowsBeforeCashback;
+            let detailRowsAfterCashback = '';
             if (isDebit(c)) {
                 const income = ddSum(
                     monthTransactions.filter(t => txKind(t.type) === 'Repaid' || t.type === TRANSFER_IN_TYPE),
                     t => t.amount
                 );
-                detailRows = `
+                detailRowsBeforeCashback = `
                     ${row('Spent this month', `AED ${formatAED(monthSpend)}`)}
                     ${row('Income this month', `AED ${formatAED(income)}`)}`;
             } else {
@@ -5796,12 +5881,13 @@
                     monthTransactions.filter(t => isSpendKind(t.type)),
                     t => t.amount
                 );
-                detailRows = `
+                detailRowsBeforeCashback = `
                     ${row('Remaining limit', `AED ${formatAED(limit - outstanding.outstanding)}`, limit - outstanding.outstanding < 0 ? 'is-negative' : '')}
-                    ${row('Spend this month', `AED ${formatAED(monthSpend)} · ${spendPercent.toFixed(1)}%`)}
+                    ${row('Spend this month', `AED ${formatAED(monthSpend)} · ${spendPercent.toFixed(1)}%`)}`;
+                detailRowsAfterCashback = `
                     ${row('Outstanding after all pending cashback credits', `AED ${formatAED(outstanding.afterPending)}`)}
-                    ${overallCapLeft === null ? '' : `<p class="mobile-card-detail-note">AED ${formatAED(overallCapLeft)} cap left on overall monthly cashback</p>`}
-                    ${minimumSpend > 0 ? row('Min spend', `AED ${formatAED(qualifyingSpend)} / ${formatAED(minimumSpend)}`) : ''}`;
+                    ${minimumSpend > 0 ? row('Min spend', `AED ${formatAED(qualifyingSpend)} / ${formatAED(minimumSpend)}`) : ''}
+                    ${overallCapLeft === null ? '' : `<p class="mobile-card-detail-note">AED ${formatAED(overallCapLeft)} cap left on overall monthly cashback</p>`}`;
             }
 
             return `
@@ -5809,8 +5895,9 @@
                     <section class="mobile-card-details" aria-label="${isDebit(c) ? 'Debit' : 'Credit'} card details for ${escapeHtml(c.name)}">
                         <h3>Card details</h3>
                         <div class="mobile-card-detail-list">
-                            ${detailRows}
+                            ${detailRowsBeforeCashback}
                             ${pendingCashbackHtml}
+                            ${detailRowsAfterCashback}
                         </div>
                         ${topCategoriesHtml}
                     </section>
@@ -6888,7 +6975,7 @@
                     const amountClass = isPositive ? 'pos' : isNegative ? 'neg' : '';
                     const iconClass = isPositive ? 'positive' : isNegative ? 'negative' : '';
                     const description = String(t.desc || t.type || 'Transaction').trim();
-                    const category = t.type || t.category || 'Transaction';
+                    const category = t.category || 'Uncategorized';
                     //const initial = Array.from(description).slice(0, 2).join('').toUpperCase();
                     const initial = Array.from(description || '').slice(0, 2).map((char, i) => (i === 0 ? char.toUpperCase() : char.toLowerCase())).join('');
 
@@ -7911,15 +7998,19 @@
             });
         }
 
-        function updateSummaryNote(filteredTx, asOfDate) {
+        function updateSummaryNote(filteredTx, asOfDate, cashbackQualificationByCard) {
             const noteEl = document.getElementById('summary-cashback-note');
             if (!noteEl) return;
             const pendingByDate = new Map();
             filteredTx.forEach(t => {
                 if (!t.date || t.date > asOfDate) return;
-                const creditDate = cashbackCreditDate(t);
-                if (!creditDate || creditDate <= asOfDate) return;
+                const card = resolveCardForTransaction(t);
+                const qualification = card && cashbackQualificationByCard.get(String(card.id));
                 const amount = parseFloat(t.cashback) || 0;
+                const creditDate = qualification && qualification.required && amount !== 0 && !isImmediateCashbackTransaction(t)
+                    ? qualification.releaseDateByTransaction.get(t)
+                    : cashbackCreditDate(t, card || undefined);
+                if (!creditDate || creditDate <= asOfDate) return;
                 if (amount > 0) pendingByDate.set(creditDate, (pendingByDate.get(creditDate) || 0) + amount);
             });
             const pending = [...pendingByDate.values()].reduce((sum, amount) => sum + amount, 0);
@@ -7937,7 +8028,7 @@
         }
 
         // ---- Summary table helpers (same template as the transaction history) ----
-        const SM_REMAINING_TIP = "Purchases + withdrawals − repayments − cashback already credited according to each card's configured cashback timing.";
+        const SM_REMAINING_TIP = "Purchases + withdrawals − repayments − cashback after meeting any monthly minimum spend and the card's credit timing.";
         function smHeaderHtml(firstLabel) {
             return `
                 <th class="tx-th">${firstLabel}</th>
@@ -7999,14 +8090,14 @@
             // "Summary for All Cards" lists enabled cards only; disabled cards join in when "Show Disabled Cards" is on.
             if (activeCardFilter === 'ALL' && !showDisabledCards) filteredTx = filteredTx.filter(t => !txCardIsDisabled(t));
             const summaryCurrentDate = localDateKey();
-            updateSummaryNote(filteredTx, summaryCurrentDate);
+            const cashbackQualificationByCard = cardCashbackEligibilityByCard(summaryCurrentDate);
+            updateSummaryNote(filteredTx, summaryCurrentDate, cashbackQualificationByCard);
 
             if (filteredTx.length === 0) {
                 headerTr.innerHTML = smHeaderHtml('Summary');
                 tbody.innerHTML = `<tr><td colspan="8" class="tx-td center muted">No data available for selected filter.</td></tr>`;
                 return;
             }
-
             if (activeCardFilter === 'ALL') {
                 titleEl.textContent = 'Summary for All Cards';
                 headerTr.innerHTML = smHeaderHtml('Card Name');
@@ -8027,7 +8118,9 @@
                     if (txKind(t.type) === 'Repaid') cardAgg[cName].repaid += amount;
                     cardAgg[cName].fee += fee;
                     cardAgg[cName].cashback += cashback;
-                    if (isCashbackCredited(t, summaryCurrentDate)) cardAgg[cName].cashbackCredited += cashback;
+                    const card = resolveCardForTransaction(t);
+                    const qualification = card && cashbackQualificationByCard.get(String(card.id));
+                    if (isCashbackCredited(t, summaryCurrentDate, card, qualification)) cardAgg[cName].cashbackCredited += cashback;
                     cardAgg[cName].netReward += netReward;
                 });
 
@@ -8078,7 +8171,9 @@
                     if (txKind(t.type) === 'Repaid') catAgg[catName].repaid += amount;
                     catAgg[catName].fee += fee;
                     catAgg[catName].cashback += cashback;
-                    if (isCashbackCredited(t, summaryCurrentDate)) catAgg[catName].cashbackCredited += cashback;
+                    const card = resolveCardForTransaction(t);
+                    const qualification = card && cashbackQualificationByCard.get(String(card.id));
+                    if (isCashbackCredited(t, summaryCurrentDate, card, qualification)) catAgg[catName].cashbackCredited += cashback;
                     catAgg[catName].netReward += netReward;
                 });
 

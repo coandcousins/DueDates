@@ -873,7 +873,7 @@
 
     <!-- CARD ADD / EDIT MODAL -->
     <div id="card-modal" class="fixed inset-0 z-50 hidden flex items-start sm:items-center justify-center bg-slate-950/65 backdrop-blur-md p-3 sm:p-5 overflow-y-auto">
-                        <div class="w-full max-w-lg max-h-[94vh] overflow-y-auto my-auto rounded-3xl border border-white/70 bg-white p-5 shadow-[0_24px_80px_rgba(15,23,42,.35)] dark:border-slate-700 dark:bg-slate-900 sm:p-6">
+                        <div id="card-modal-panel" class="w-full max-w-lg max-h-[94vh] overflow-y-auto my-auto rounded-3xl border border-white/70 bg-white p-5 shadow-[0_24px_80px_rgba(15,23,42,.35)] dark:border-slate-700 dark:bg-slate-900 sm:p-6">
                     <div class="-mx-5 -mt-5 mb-5 flex items-center justify-between border-b border-indigo-100/80 bg-gradient-to-r from-indigo-50 via-white to-violet-50/70 px-5 py-4 dark:border-slate-700 dark:from-slate-800 dark:via-slate-800 dark:to-indigo-950/50 sm:-mx-6 sm:-mt-6 sm:px-6 sm:py-5">
                         <div class="flex min-w-0 items-center gap-3">
                             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-xl text-white shadow-lg shadow-indigo-500/20">💳</span>
@@ -1050,6 +1050,7 @@
                         </div>
                     </form>
                 </div>
+    </div>
                 <div id="login-pin-modal" class="fixed inset-0 z-[55] hidden flex items-center justify-center bg-slate-950/65 backdrop-blur-md p-4">
                     <form id="login-pin-form" class="w-full space-y-4">
                         <div class="cp-header">
@@ -1083,12 +1084,11 @@
                         </div>
                     </form>
                 </div>
-    </div>
 
 
     <!-- TRANSACTION MODAL POPUP -->
     <div id="tx-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-        <div class="w-full max-w-xl overflow-hidden transform transition-all">
+        <div id="tx-modal-panel" class="w-full max-w-xl overflow-hidden transform transition-all">
             <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4 dark:border-slate-700">
                 <div class="flex min-w-0 items-center gap-3">
                     <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-lg text-white shadow-lg shadow-indigo-500/20">↗</span>
@@ -1123,14 +1123,14 @@
                     </div>
                 </fieldset>
                 
-                <div id="exp-date-type-row" class="grid grid-cols-2 gap-3">
+                <div id="exp-date-type-row" class="grid grid-cols-1 gap-3">
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase mb-1">Date</label>
                         <input type="date" id="exp-date" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-600 placeholder-slate-400 dark:placeholder-slate-500">
                     </div>
-                    <div id="exp-type-wrapper">
+                    <div id="exp-type-wrapper" class="hidden">
                         <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase mb-1">Type</label>
-                        <select id="exp-type" required disabled class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-600">
+                        <select id="exp-type" disabled class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-600">
                             <option value="">Choose transaction kind first</option>
                             <option value="Purchase">Purchase</option>
                             <option value="Cash Withdrawal">Cash Withdrawal</option>
