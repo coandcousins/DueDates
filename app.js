@@ -29,6 +29,60 @@
             });
         }
 
+        const SUPPORTED_CURRENCIES = [
+            ['AED', 'UAE Dirham'],
+            ['USD', 'US Dollar'],
+            ['EUR', 'Euro'],
+            ['GBP', 'British Pound'],
+            ['INR', 'Indian Rupee'],
+            ['SAR', 'Saudi Riyal'],
+            ['QAR', 'Qatari Riyal'],
+            ['KWD', 'Kuwaiti Dinar'],
+            ['BHD', 'Bahraini Dinar'],
+            ['OMR', 'Omani Rial'],
+            ['JPY', 'Japanese Yen'],
+            ['CAD', 'Canadian Dollar'],
+            ['AUD', 'Australian Dollar']
+        ];
+        let currencyCode = (() => {
+            try {
+                const saved = localStorage.getItem('dd-currency');
+                return SUPPORTED_CURRENCIES.some(([code]) => code === saved) ? saved : 'AED';
+            } catch (error) {
+                console.warn('Could not load currency preference:', error);
+                return 'AED';
+            }
+        })();
+        function getCurrencyCode() { return currencyCode; }
+        function updateCurrencyLabels() {
+            document.querySelectorAll('[data-currency-code]').forEach(label => {
+                label.textContent = currencyCode;
+            });
+            const capInput = document.getElementById('cr-cap-all');
+            if (capInput) capInput.setAttribute('aria-label', `Monthly maximum cashback cap across all categories in ${currencyCode}`);
+        }
+        function setCurrency(value) {
+            if (!SUPPORTED_CURRENCIES.some(([code]) => code === value)) {
+                showToast('Choose a supported currency.', { tone: 'error' });
+                return;
+            }
+            currencyCode = value;
+            try {
+                localStorage.setItem('dd-currency', currencyCode);
+            } catch (error) {
+                console.warn('Could not save currency preference:', error);
+                showToast('Currency changed for this session, but could not be saved.', { tone: 'error' });
+            }
+            const select = document.getElementById('currency-setting');
+            if (select) select.value = currencyCode;
+            updateCurrencyLabels();
+            render();
+            renderOverviewDashboard();
+            renderFinancialPerformance();
+            ddBudget(false);
+            ddInsights(undefined, false);
+        }
+
         let cards = [];
         let showSavedCards = (() => { try { return localStorage.getItem('cb_show_saved_cards') !== '0'; } catch (e) { return true; } })();
 
@@ -125,9 +179,11 @@
         let activeTypeFilter = 'ALL'; // 'ALL' or one of TYPE_FILTER_OPTIONS
         let transactionEntryKind = '';
         let financialPeriod = 'week';
+        let financialStatusPeriod = 'week';
         let financialPeriodSelection = { week: '', month: '', ytd: '' };
         let financialPeriodOptions = { week: [], month: [], ytd: [] };
-        let financialChartResizeObserver = null;
+        let financialBreakdownType = 'expense';
+        let financialOverviewMode = 'status';
         const overviewPeriods = { credit: 'week', debit: 'week' };
         let overviewWalletSlide = 0;
         let currentReportTransactions = [];
@@ -1224,7 +1280,7 @@
                                     Monthly cap
                                 </label>
                                 <input type="number" step="any" min="0.01" data-category-cap="${escapeHtml(category)}"
-                                    aria-label="${escapeHtml(category)} monthly cashback cap in AED" placeholder="Enter cap" value="${escapeHtml(cap)}"
+                                    aria-label="${escapeHtml(category)} monthly cashback cap in ${getCurrencyCode()}" placeholder="Enter cap" value="${escapeHtml(cap)}"
                                     ${capEnabled ? 'required' : 'disabled'}
                                     class="mt-1 w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-sm font-semibold tabular-nums text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-600 dark:bg-slate-700/80 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:bg-slate-700">
                             </div>
@@ -1923,8 +1979,8 @@
                             ? `<div class="home-emi-name-row"><p class="emi-name">${escapeHtml(name)}</p>${status}</div>`
                             : `<p class="emi-name">${escapeHtml(name)}</p>`}
                         <p class="emi-sub">${active
-                            ? `AED ${formatAED(Number(t.emiMonthlyAmount) || 0)}/mo · ${remaining} of ${total} payments left`
-                            : `${total} payments completed · AED ${formatAED(Number(t.emiMonthlyAmount) || 0)}/mo`}</p>
+                            ? `${getCurrencyCode()} ${formatAED(Number(t.emiMonthlyAmount) || 0)}/mo · ${remaining} of ${total} payments left`
+                            : `${total} payments completed · ${getCurrencyCode()} ${formatAED(Number(t.emiMonthlyAmount) || 0)}/mo`}</p>
                         <div class="emi-track"><div class="emi-fill" style="width:${width}%"></div></div>
                         <div class="flex items-center justify-between gap-2 mt-2.5">
                             <span class="emi-card-name">${card ? escapeHtml(card.name) : '&nbsp;'}</span>
@@ -2917,12 +2973,12 @@
                     const editingId = document.getElementById('editing-tx-id').value;
                     const monthTx = cardTxList(selectedCard).filter(t => t.id !== editingId && (t.date || '').startsWith(month));
                     const capNotes = [];
-                    if (eligibleSpend < amount && rate > 0) capNotes.push(`Monthly card-limit cashback allowance reached (AED ${formatAED(Math.max(0, ddNum(selectedCard.availableLimit)))} eligible spend per month)`);
+                    if (eligibleSpend < amount && rate > 0) capNotes.push(`Monthly card-limit cashback allowance reached (${getCurrencyCode()} ${formatAED(Math.max(0, ddNum(selectedCard.availableLimit)))} eligible spend per month)`);
                     [category, 'All'].forEach(k => {
                         if (!(k in caps)) return;
                         const used = ddSum(monthTx.filter(t => k === 'All' || t.category === k), t => t.cashback);
                         const left = Math.max(0, caps[k] - used);
-                        if (cashbackValue > left) { cashbackValue = left; capNotes.push(`${k === 'All' ? 'Overall monthly' : k} cap AED ${formatAED(caps[k])} reached (AED ${formatAED(used)} earned this month)`); }
+                        if (cashbackValue > left) { cashbackValue = left; capNotes.push(`${k === 'All' ? 'Overall monthly' : k} cap ${getCurrencyCode()} ${formatAED(caps[k])} reached (${getCurrencyCode()} ${formatAED(used)} earned this month)`); }
                     });
                     cashbackInput.value = Math.max(0, cashbackValue).toFixed(2);
                     cashbackInput.title = capNotes.join('; ');
@@ -3237,17 +3293,17 @@
             let previewText = '';
 
             if (chargeType === 'none') {
-                previewText = `≈ AED ${emiCalc.monthlyAmount.toFixed(2)} / month for ${months} months (AED ${amount.toFixed(2)} total). The last installment is adjusted for rounding.`;
+                previewText = `≈ ${getCurrencyCode()} ${emiCalc.monthlyAmount.toFixed(2)} / month for ${months} months (${getCurrencyCode()} ${amount.toFixed(2)} total). The last installment is adjusted for rounding.`;
             } else if (chargeType === 'fee') {
                 // Processing Fee: Show first month with fee + installment, rest without fee
-                previewText = `Principal: AED ${amount.toFixed(2)} + Processing Fee: AED ${emiCalc.chargeAmount.toFixed(2)} = AED ${emiCalc.totalAmount.toFixed(2)} total.\n`;
-                previewText += `📍 Month 1 (with fee): AED ${emiCalc.firstMonthAmount.toFixed(2)} (AED ${emiCalc.monthlyAmount.toFixed(2)} + AED ${emiCalc.chargeAmount.toFixed(2)} fee)\n`;
-                previewText += `Months 2-${months} (without fee): AED ${emiCalc.monthlyAmount.toFixed(2)} each`;
+                previewText = `Principal: ${getCurrencyCode()} ${amount.toFixed(2)} + Processing Fee: ${getCurrencyCode()} ${emiCalc.chargeAmount.toFixed(2)} = ${getCurrencyCode()} ${emiCalc.totalAmount.toFixed(2)} total.\n`;
+                previewText += `📍 Month 1 (with fee): ${getCurrencyCode()} ${emiCalc.firstMonthAmount.toFixed(2)} (${getCurrencyCode()} ${emiCalc.monthlyAmount.toFixed(2)} + ${getCurrencyCode()} ${emiCalc.chargeAmount.toFixed(2)} fee)\n`;
+                previewText += `Months 2-${months} (without fee): ${getCurrencyCode()} ${emiCalc.monthlyAmount.toFixed(2)} each`;
             } else if (chargeType === 'interest') {
                 // Interest: Show that each month includes interest portion
                 const principalPortion = (amount / months).toFixed(2);
-                previewText = `Principal: AED ${amount.toFixed(2)} + Interest (${percentage}%): AED ${emiCalc.chargeAmount.toFixed(2)} = AED ${emiCalc.totalAmount.toFixed(2)} total.\n`;
-                previewText += `Each Month: AED ${emiCalc.monthlyAmount.toFixed(2)} (AED ${principalPortion} principal + AED ${emiCalc.monthlyChargeAmount.toFixed(2)} interest) × ${months} months`;
+                previewText = `Principal: ${getCurrencyCode()} ${amount.toFixed(2)} + Interest (${percentage}%): ${getCurrencyCode()} ${emiCalc.chargeAmount.toFixed(2)} = ${getCurrencyCode()} ${emiCalc.totalAmount.toFixed(2)} total.\n`;
+                previewText += `Each Month: ${getCurrencyCode()} ${emiCalc.monthlyAmount.toFixed(2)} (${getCurrencyCode()} ${principalPortion} principal + ${getCurrencyCode()} ${emiCalc.monthlyChargeAmount.toFixed(2)} interest) × ${months} months`;
             }
 
             preview.textContent = previewText;
@@ -3677,7 +3733,7 @@
             if (amount > balance + 0.005) {
                 const proceed = await showConfirm(
                     'Not enough balance',
-                    `${sourceCard.name} has AED ${formatAED(balance)} ${isDebit(sourceCard) ? 'available in its balance' : 'available credit'} but this transfer needs AED ${formatAED(amount)}. Save it anyway?`,
+                    `${sourceCard.name} has ${getCurrencyCode()} ${formatAED(balance)} ${isDebit(sourceCard) ? 'available in its balance' : 'available credit'} but this transfer needs ${getCurrencyCode()} ${formatAED(amount)}. Save it anyway?`,
                     { confirmLabel: 'Save anyway' }
                 );
                 if (!proceed) return;
@@ -3798,7 +3854,7 @@
                 if (needed > bal + 0.005) {
                     const proceed = await showConfirm(
                         'Not enough balance',
-                        `${selectedCard.name} has AED ${formatAED(bal)} but this needs AED ${formatAED(needed)}. Save it anyway?`,
+                        `${selectedCard.name} has ${getCurrencyCode()} ${formatAED(bal)} but this needs ${getCurrencyCode()} ${formatAED(needed)}. Save it anyway?`,
                         { confirmLabel: 'Save anyway' }
                     );
                     if (!proceed) return;
@@ -3818,7 +3874,7 @@
                 if (currentMonthCardSpend + amount > maxAllowedSpend) {
                     const proceed = await showConfirm(
                         'Over your 97% target limit',
-                        `This pushes ${selectedCard.name}'s monthly spend past the 97% target limit (AED ${maxAllowedSpend.toFixed(2)}). Proceed anyway?`,
+                        `This pushes ${selectedCard.name}'s monthly spend past the 97% target limit (${getCurrencyCode()} ${maxAllowedSpend.toFixed(2)}). Proceed anyway?`,
                         { confirmLabel: 'Proceed' }
                     );
                     if (!proceed) return;
@@ -4139,7 +4195,7 @@
 
             const ok = await showConfirm(
                 'Log this installment?',
-                `Records a Repaid entry of AED ${formatAED(installmentAmount)} on ${original.cardName} for "${original.desc}" (installment ${paidSoFar + 1} of ${original.emiTotalMonths}).`,
+                `Records a Repaid entry of ${getCurrencyCode()} ${formatAED(installmentAmount)} on ${original.cardName} for "${original.desc}" (installment ${paidSoFar + 1} of ${original.emiTotalMonths}).`,
                 { confirmLabel: 'Log Payment' }
             );
             if (!ok) return;
@@ -4702,12 +4758,12 @@
             const tx = {
                 id: newId(), date: localDateKey(), cardName: c.name, cardId: c.id, type: 'Repaid',
                 desc: 'Card payment', category: '', amount, serviceCharge: 0, cashback: 0,
-                notes: amount < due ? `Partial payment (AED ${formatAED(due - amount)} still outstanding)` : 'Marked as paid'
+                notes: amount < due ? `Partial payment (${getCurrencyCode()} ${formatAED(due - amount)} still outstanding)` : 'Marked as paid'
             };
             transactions.unshift(tx);
             const ok = await saveTransactionToDB(tx);
             render();
-            if (ok !== false) showToast(amount < due - 0.005 ? `Partial payment logged. AED ${formatAED(due - amount)} still outstanding.` : `${c.name} marked as paid.`, { tone: 'success' });
+            if (ok !== false) showToast(amount < due - 0.005 ? `Partial payment logged. ${getCurrencyCode()} ${formatAED(due - amount)} still outstanding.` : `${c.name} marked as paid.`, { tone: 'success' });
         }
         function exportDueDatesIcs() {
             const pad = n => String(n).padStart(2, '0');
@@ -4770,6 +4826,38 @@
             const budget = ddNum(ddLoad('dd-monthly-budget')[ym]);
             const spent = ddSum(transactions.filter(t => (t.date || '').startsWith(ym) && txKind(t.type) === 'Purchase'), t => t.amount);
             const remaining = budget - spent;
+            const categoryBudgetMonths = ddLoad('dd-category-budgets');
+            const categoryBudgets = categoryBudgetMonths[ym] && typeof categoryBudgetMonths[ym] === 'object'
+                ? categoryBudgetMonths[ym]
+                : {};
+            const categorySpending = {};
+            transactions.filter(t => (t.date || '').startsWith(ym) && txKind(t.type) === 'Purchase')
+                .forEach(t => {
+                    const category = String(t.category || '').trim();
+                    if (category) categorySpending[category] = (categorySpending[category] || 0) + ddNum(t.amount);
+                });
+            const categoryBudgetCards = RATE_CATEGORIES.map(category => {
+                const hasBudget = Object.prototype.hasOwnProperty.call(categoryBudgets, category);
+                const categoryBudget = hasBudget ? ddNum(categoryBudgets[category]) : null;
+                const categorySpent = categorySpending[category] || 0;
+                const categoryRemaining = hasBudget ? categoryBudget - categorySpent : null;
+                return `<form class="rounded-xl border border-white/[.07] bg-white/[.025] p-4" data-category="${escapeHtml(category)}" onsubmit="event.preventDefault(); ddSaveCategoryBudget(this.dataset.category, this.elements.amount.value)">
+                    <div class="mb-3 flex items-start justify-between gap-3">
+                        <h4 class="truncate text-sm font-semibold text-slate-100">${escapeHtml(category)}</h4>
+                        <span class="shrink-0 rounded-full bg-white/[.06] px-2 py-1 text-[10px] ${hasBudget ? 'text-indigo-200' : 'text-slate-400'}">${hasBudget ? 'Budget set' : 'Not set'}</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 text-xs">
+                        <div><p class="text-slate-500">Spent</p><p class="mono mt-1 font-semibold text-slate-200">${getCurrencyCode()} ${formatAED(categorySpent)}</p></div>
+                        <div><p class="text-slate-500">${hasBudget ? categoryRemaining < 0 ? 'Over budget' : 'Remaining' : 'Monthly limit'}</p><p class="mono mt-1 font-semibold ${hasBudget ? categoryRemaining < 0 ? 'text-rose-300' : 'text-emerald-300' : 'text-slate-400'}">${hasBudget ? `${getCurrencyCode()} ${formatAED(Math.abs(categoryRemaining))}` : 'Not set'}</p></div>
+                    </div>
+                    <label class="mt-4 block text-xs font-medium text-slate-400">Monthly limit (${getCurrencyCode()})
+                        <div class="mt-2 flex gap-2">
+                            <input name="amount" type="number" min="0.01" step="0.01" value="${hasBudget ? categoryBudget : ''}" placeholder="Set a limit" aria-label="${escapeHtml(category)} monthly budget" class="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-100">
+                            <button type="submit" class="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500">Save</button>
+                        </div>
+                    </label>
+                </form>`;
+            }).join('');
             const content = `<div class="space-y-5">
                 <section class="rounded-2xl border border-white/[.07] bg-white/[.02] p-4 sm:p-5">
                     <div class="mb-5">
@@ -4777,14 +4865,21 @@
                     <p class="mt-1 text-xs text-slate-500">Set a purchase budget for ${monthLabel(ym)}.</p>
                     </div>
                 <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-500">Budget</p><p class="mono mt-2 text-lg font-semibold text-slate-100">AED ${formatAED(budget)}</p></div>
-                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-500">Spent</p><p class="mono mt-2 text-lg font-semibold text-amber-300">AED ${formatAED(spent)}</p></div>
-                    <div class="col-span-2 rounded-xl border border-white/[.07] bg-white/[.025] p-4 sm:col-span-1"><p class="text-[10px] uppercase tracking-wider text-slate-500">${remaining >= 0 ? 'Remaining' : 'Over budget'}</p><p class="mono mt-2 text-lg font-semibold ${remaining >= 0 ? 'text-emerald-300' : 'text-rose-300'}">AED ${formatAED(Math.abs(remaining))}</p></div>
+                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-500">Budget</p><p class="mono mt-2 text-lg font-semibold text-slate-100">${getCurrencyCode()} ${formatAED(budget)}</p></div>
+                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-500">Spent</p><p class="mono mt-2 text-lg font-semibold text-amber-300">${getCurrencyCode()} ${formatAED(spent)}</p></div>
+                    <div class="col-span-2 rounded-xl border border-white/[.07] bg-white/[.025] p-4 sm:col-span-1"><p class="text-[10px] uppercase tracking-wider text-slate-500">${remaining >= 0 ? 'Remaining' : 'Over budget'}</p><p class="mono mt-2 text-lg font-semibold ${remaining >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${getCurrencyCode()} ${formatAED(Math.abs(remaining))}</p></div>
                 </div>
                 <form class="mt-5 flex flex-wrap items-end gap-3" onsubmit="event.preventDefault(); ddSaveBudget(this.elements.limit.value)">
-                    <label class="min-w-[220px] flex-1 text-xs font-semibold text-slate-500">Monthly budget (AED)<input name="limit" type="number" min="0" step="0.01" value="${budget || ''}" placeholder="Enter monthly budget" class="mt-2 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-100"></label>
+                    <label class="min-w-[220px] flex-1 text-xs font-semibold text-slate-500">Overall monthly budget (${getCurrencyCode()})<input name="limit" type="number" min="0" step="0.01" value="${budget || ''}" placeholder="Enter monthly budget" class="mt-2 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-100"></label>
                     <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">Save budget</button>
                 </form>
+                </section>
+                <section class="rounded-2xl border border-white/[.07] bg-white/[.02] p-4 sm:p-5">
+                    <div class="mb-4">
+                        <h3 class="text-sm font-semibold text-slate-100">Category budgets</h3>
+                        <p class="mt-1 text-xs text-slate-500">Set a separate monthly limit for each configured spending category.</p>
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${categoryBudgetCards || '<p class="text-xs text-slate-500">No spending categories are configured yet.</p>'}</div>
                 </section>
                 </div>`;
             const budgetContent = document.getElementById('budget-content');
@@ -4798,6 +4893,38 @@
             budgets[ym] = Math.max(0, ddNum(value));
             ddSave('dd-monthly-budget', budgets);
             ddBudget(false);
+        }
+        async function ddSaveCategoryBudget(category, value) {
+            const normalizedCategory = String(category || '').trim();
+            if (!RATE_CATEGORIES.includes(normalizedCategory)) {
+                showToast('This spending category is no longer available.', { tone: 'error' });
+                return;
+            }
+            const rawValue = String(value ?? '').trim();
+            const amount = Number(rawValue);
+            if (rawValue && (!Number.isFinite(amount) || amount <= 0)) {
+                showToast('Enter a monthly limit greater than 0, or leave it blank to clear the limit.', { tone: 'error' });
+                return;
+            }
+            const ym = localDateKey().slice(0, 7);
+            const budgets = ddLoad('dd-category-budgets');
+            const monthBudgets = budgets[ym] && typeof budgets[ym] === 'object' && !Array.isArray(budgets[ym])
+                ? { ...budgets[ym] }
+                : {};
+            if (rawValue) monthBudgets[normalizedCategory] = amount;
+            else delete monthBudgets[normalizedCategory];
+            if (Object.keys(monthBudgets).length) budgets[ym] = monthBudgets;
+            else delete budgets[ym];
+            try {
+                localStorage.setItem('dd-category-budgets', JSON.stringify(budgets));
+            } catch (error) {
+                console.warn('Could not save category budget:', error);
+                showToast('Could not save this category budget.', { tone: 'error' });
+                return;
+            }
+            ddBudget(false);
+            const synced = await ddPushBudget(ym, normalizedCategory, rawValue ? amount : null);
+            if (synced) showToast(rawValue ? `${normalizedCategory} budget saved.` : `${normalizedCategory} budget cleared.`, { tone: 'success' });
         }
         function ddRule(c) { return ddLoad('dd-card-rules')[c.id] || {}; }
         function ddCaps(r) {
@@ -4828,15 +4955,15 @@
             Object.keys(caps).forEach(k => {
                 const used = ddSum(mTx.filter(t => k === 'All' || t.category === k), t => t.cashback), left = caps[k] - used;
                 const label = k === 'All' ? 'overall monthly cashback' : escapeHtml(k);
-                L.push(`<span class="${left <= 0 ? 'text-red-400' : ''}">${left <= 0 ? '⛔ ' + label + ' cap reached' : 'AED ' + formatAED(left) + ' cap left on ' + label}</span>`);
+                L.push(`<span class="${left <= 0 ? 'text-red-400' : ''}">${left <= 0 ? '⛔ ' + label + ' cap reached' : getCurrencyCode() + ' ' + formatAED(left) + ' cap left on ' + label}</span>`);
             });
-            if (ddNum(r.minSpend)) { const sp = ddSum(mTx.filter(t => txKind(t.type) === 'Purchase' || txKind(t.type) === 'Cash Withdrawal'), t => t.amount); L.push(`Min spend: AED ${formatAED(sp)} / ${formatAED(ddNum(r.minSpend))}${sp >= ddNum(r.minSpend) ? ' ✓' : ''}`); }
+            if (ddNum(r.minSpend)) { const sp = ddSum(mTx.filter(t => txKind(t.type) === 'Purchase' || txKind(t.type) === 'Cash Withdrawal'), t => t.amount); L.push(`Min spend: ${getCurrencyCode()} ${formatAED(sp)} / ${formatAED(ddNum(r.minSpend))}${sp >= ddNum(r.minSpend) ? ' ✓' : ''}`); }
             const ws = ddYearWindow(r);
             if (ddNum(r.fee)) {
                 const yt = txs.filter(t => t.date >= (ws || '0000'));
                 const sp = ddSum(yt.filter(t => txKind(t.type) === 'Purchase' || txKind(t.type) === 'Cash Withdrawal'), t => t.amount), cb = ddSum(yt, t => t.cashback);
-                if (ddNum(r.waiver)) L.push(`Fee waiver: AED ${formatAED(sp)} / ${formatAED(ddNum(r.waiver))} (${Math.min(100, sp / ddNum(r.waiver) * 100).toFixed(0)}%)${sp >= ddNum(r.waiver) ? ' ✓ waived' : ''}`);
-                if (cb < ddNum(r.fee) && !(ddNum(r.waiver) && sp >= ddNum(r.waiver))) L.push(`<span class="text-amber-400">⚠ Fee AED ${formatAED(ddNum(r.fee))} exceeds cashback AED ${formatAED(cb)} this year</span>`);
+                if (ddNum(r.waiver)) L.push(`Fee waiver: ${getCurrencyCode()} ${formatAED(sp)} / ${formatAED(ddNum(r.waiver))} (${Math.min(100, sp / ddNum(r.waiver) * 100).toFixed(0)}%)${sp >= ddNum(r.waiver) ? ' ✓ waived' : ''}`);
+                if (cb < ddNum(r.fee) && !(ddNum(r.waiver) && sp >= ddNum(r.waiver))) L.push(`<span class="text-amber-400">⚠ Fee ${getCurrencyCode()} ${formatAED(ddNum(r.fee))} exceeds cashback ${getCurrencyCode()} ${formatAED(cb)} this year</span>`);
             }
             return L.length ? `<div class="mt-2 text-[10px] leading-4 opacity-90">${L.join('<br>')}</div>` : '';
         }
@@ -4914,7 +5041,7 @@
             const categoryOptions = categories.length
                 ? categories.map(category => `<option value="${escapeHtml(category)}" ${category === selectedCategory ? 'selected' : ''}>${escapeHtml(category)} · ${fmtRate(cardRateFor(selectedCard, category))}%</option>`).join('')
                 : '<option value="">No configured categories at 3% or higher</option>';
-            const result = (id, label, color = 'text-slate-900 dark:text-slate-100') => `<div class="rounded-xl border border-slate-200 bg-white p-3 dark:border-white/[.07] dark:bg-black/15"><p class="text-[10px] uppercase tracking-wider text-slate-500">${label}</p><p id="${id}" class="mono mt-1 text-sm font-semibold ${color}">AED 0.00</p></div>`;
+            const result = (id, label, color = 'text-slate-900 dark:text-slate-100') => `<div class="rounded-xl border border-slate-200 bg-white p-3 dark:border-white/[.07] dark:bg-black/15"><p class="text-[10px] uppercase tracking-wider text-slate-500">${label}</p><p id="${id}" class="mono mt-1 text-sm font-semibold ${color}">${getCurrencyCode()} 0.00</p></div>`;
             const selectedMonth = localDateKey().slice(0, 7);
             const suggestedMonthTxs = cardTxList(selectedCard).filter(t => (t.date || '').startsWith(selectedMonth));
             const suggestedAvailability = ddWithdrawalAvailability(selectedCard, suggestedMonthTxs);
@@ -4943,7 +5070,7 @@
                     ${result('dd-withdrawal-available', 'Available to withdraw', 'text-indigo-700 dark:text-indigo-500')}
                     <div class="rounded-xl border border-slate-200 bg-white p-3 dark:border-white/[.07] dark:bg-black/15">
                         <p class="text-[10px] uppercase tracking-wider text-slate-500">Estimated withdrawal amount</p>
-                        <p id="dd-withdrawal-amount-text" class="mono mt-1 text-sm font-semibold text-indigo-700 dark:text-indigo-500">AED ${formatAED(suggestedWithdrawal)}</p>
+                        <p id="dd-withdrawal-amount-text" class="mono mt-1 text-sm font-semibold text-indigo-700 dark:text-indigo-500">${getCurrencyCode()} ${formatAED(suggestedWithdrawal)}</p>
                         <input id="dd-withdrawal-amount-input" type="hidden" value="${suggestedWithdrawal}">
                         <p id="dd-withdrawal-amount-error" class="mt-1 hidden text-[10px] text-rose-600 dark:text-rose-300" role="alert">Enter a withdrawal amount of zero or more.</p>
                         <p id="dd-withdrawal-availability-warning" class="mt-1 hidden text-[10px] text-amber-700 dark:text-amber-300" role="status">This amount exceeds the card's estimated available amount.</p>
@@ -4996,16 +5123,16 @@
             if (!ddWithdrawalCategory) {
                 amountInput.value = '0';
                 const amountText = document.getElementById('dd-withdrawal-amount-text');
-                if (amountText) amountText.textContent = 'AED 0.00';
+                if (amountText) amountText.textContent = `${getCurrencyCode()} 0.00`;
                 const suggestionNote = document.getElementById('dd-withdrawal-suggestion-note');
                 if (suggestionNote) suggestionNote.textContent = 'This card has no configured cashback categories at 3% or higher.';
                 document.getElementById('dd-withdrawal-amount-error').classList.add('hidden');
                 document.getElementById('dd-withdrawal-availability-warning').classList.add('hidden');
                 document.getElementById('dd-withdrawal-charge-error').classList.add('hidden');
                 const emptyCategoryValues = {
-                    'dd-withdrawal-limit': `AED ${formatAED(limit)}`,
-                    'dd-withdrawal-spend': `AED ${formatAED(monthSpend)}`,
-                    'dd-withdrawal-available': `AED ${formatAED(availableToWithdraw)}`,
+                    'dd-withdrawal-limit': `${getCurrencyCode()} ${formatAED(limit)}`,
+                    'dd-withdrawal-spend': `${getCurrencyCode()} ${formatAED(monthSpend)}`,
+                    'dd-withdrawal-available': `${getCurrencyCode()} ${formatAED(availableToWithdraw)}`,
                     'dd-withdrawal-deducted': '—',
                     'dd-withdrawal-rate': '—',
                     'dd-withdrawal-cashback-used': '—',
@@ -5036,7 +5163,7 @@
                     amountInput.value = String(suggestion.amount);
                     if (suggestionNote) {
                         suggestionNote.textContent =
-                            suggestion.basis === 'cap' ? `Prefilled to use the remaining AED ${formatAED(suggestion.capRemaining)} cashback cap for ${ddWithdrawalCategory}.`
+                            suggestion.basis === 'cap' ? `Prefilled to use the remaining ${getCurrencyCode()} ${formatAED(suggestion.capRemaining)} cashback cap for ${ddWithdrawalCategory}.`
                             : suggestion.basis === 'norate' ? `No cashback rate for ${ddWithdrawalCategory} on this card.`
                             : 'No cashback cap set for this category; prefilled from the available limit.';
                         if (suggestion.basis === 'cap' && suggestion.capRemaining <= 0) suggestionNote.textContent = `No cashback cap remaining for ${ddWithdrawalCategory} this month.`;
@@ -5044,7 +5171,7 @@
                 }
             }
             const amountText = document.getElementById('dd-withdrawal-amount-text');
-            if (amountText) amountText.textContent = `AED ${formatAED(Number(amountInput.value) || 0)}`;
+            if (amountText) amountText.textContent = `${getCurrencyCode()} ${formatAED(Number(amountInput.value) || 0)}`;
             const enteredAmount = Number(amountInput.value);
             const validAmount = amountInput.value !== '' && Number.isFinite(enteredAmount) && enteredAmount >= 0;
             amountInput.setCustomValidity(validAmount ? '' : 'Enter a withdrawal amount of zero or more.');
@@ -5089,16 +5216,16 @@
             const withdrawalCharge = amountCharged - withdrawalAmount;
             const netCashback = cashback - withdrawalCharge;
             const values = {
-                'dd-withdrawal-limit': `AED ${formatAED(limit)}`,
-                'dd-withdrawal-spend': `AED ${formatAED(monthSpend)}`,
-                'dd-withdrawal-available': `AED ${formatAED(availableToWithdraw)}`,
-                'dd-withdrawal-deducted': `AED ${formatAED(amountCharged)}`,
+                'dd-withdrawal-limit': `${getCurrencyCode()} ${formatAED(limit)}`,
+                'dd-withdrawal-spend': `${getCurrencyCode()} ${formatAED(monthSpend)}`,
+                'dd-withdrawal-available': `${getCurrencyCode()} ${formatAED(availableToWithdraw)}`,
+                'dd-withdrawal-deducted': `${getCurrencyCode()} ${formatAED(amountCharged)}`,
                 'dd-withdrawal-rate': `${fmtRate(rate)}%`,
-                'dd-withdrawal-cashback-used': `AED ${formatAED(cashbackUsedThisMonth)}`,
-                'dd-withdrawal-cap-remaining': capRemaining === null ? 'No cap set' : `AED ${formatAED(capRemaining)}`,
-                'dd-withdrawal-cashback': `AED ${formatAED(cashback)}`,
-                'dd-withdrawal-charge': `AED ${formatAED(withdrawalCharge)}`,
-                'dd-withdrawal-net': `AED ${formatAED(netCashback)}`
+                'dd-withdrawal-cashback-used': `${getCurrencyCode()} ${formatAED(cashbackUsedThisMonth)}`,
+                'dd-withdrawal-cap-remaining': capRemaining === null ? 'No cap set' : `${getCurrencyCode()} ${formatAED(capRemaining)}`,
+                'dd-withdrawal-cashback': `${getCurrencyCode()} ${formatAED(cashback)}`,
+                'dd-withdrawal-charge': `${getCurrencyCode()} ${formatAED(withdrawalCharge)}`,
+                'dd-withdrawal-net': `${getCurrencyCode()} ${formatAED(netCashback)}`
             };
             Object.entries(values).forEach(([id, value]) => {
                 const element = document.getElementById(id);
@@ -5151,18 +5278,18 @@
                 const r = ddWpCalc(card, category, on);
                 const roundLine = row.querySelector('[data-wp-round]');
                 if (roundLine) roundLine.style.display = on ? '' : 'none';
-                row.querySelector('[data-wp-amount]').textContent = 'AED ' + formatAED(r.amount);
-                row.querySelector('[data-wp-charged]').textContent = 'AED ' + formatAED(r.charged);
-                let meta = 'Charge ' + fmtRate(r.pct) + '%\nAvailable AED ' + formatAED(r.available);
+                row.querySelector('[data-wp-amount]').textContent = `${getCurrencyCode()} ${formatAED(r.amount)}`;
+                row.querySelector('[data-wp-charged]').textContent = `${getCurrencyCode()} ${formatAED(r.charged)}`;
+                let meta = `Charge ${fmtRate(r.pct)}%\nAvailable ${getCurrencyCode()} ${formatAED(r.available)}`;
                 row.querySelector('[data-wp-meta]').textContent = meta;
                 const warn = row.querySelector('[data-wp-warn]');
                 if (warn) {
                     let msg = '', kind = '';
                     if (r.custom && r.charged > r.available + 0.005) {
-                        msg = '⛔ Exceeds available limit — AED ' + formatAED(r.charged) + ' is AED ' + formatAED(r.charged - r.available) + ' over the AED ' + formatAED(r.available) + ' available';
+                        msg = `⛔ Exceeds available limit — ${getCurrencyCode()} ${formatAED(r.charged)} is ${getCurrencyCode()} ${formatAED(r.charged - r.available)} over the ${getCurrencyCode()} ${formatAED(r.available)} available`;
                         kind = 'err';
                     } else if (r.custom && r.amount > r.suggested + 0.005) {
-                        msg = '⚠️ Above estimated cashback cap — AED ' + formatAED(r.amount - r.suggested) + ' over the AED ' + formatAED(r.suggested) + ' estimate';
+                        msg = `⚠️ Above estimated cashback cap — ${getCurrencyCode()} ${formatAED(r.amount - r.suggested)} over the ${getCurrencyCode()} ${formatAED(r.suggested)} estimate`;
                         kind = 'warn';
                     }
                     warn.textContent = msg;
@@ -5180,8 +5307,8 @@
             const total = root.querySelectorAll('[data-wp-row]').length;
             if (all) { all.checked = total > 0 && n === total; all.indeterminate = n > 0 && n < total; }
             root.querySelector('[data-wp-count]').textContent = n + (n === 1 ? ' card selected' : ' cards selected');
-            root.querySelector('[data-wp-total-amount]').textContent = 'AED ' + formatAED(totalAmount);
-            root.querySelector('[data-wp-total-charged]').textContent = 'AED ' + formatAED(totalCharged);
+            root.querySelector('[data-wp-total-amount]').textContent = `${getCurrencyCode()} ${formatAED(totalAmount)}`;
+            root.querySelector('[data-wp-total-charged]').textContent = `${getCurrencyCode()} ${formatAED(totalCharged)}`;
         }
         function ddWpToggle(id, checked) {
             if (checked) ddWpSelected.add(String(id)); else ddWpSelected.delete(String(id));
@@ -5342,22 +5469,22 @@
                 tl += lim; to += out;
                 const need = Math.max(0, out - lim * target / 100);
                 const utilization = lim ? Math.min(100, out / lim * 100) : 0;
-                pay += `<tr class="border-t border-white/5"><td data-label="Card" class="py-3 pr-4 font-medium text-slate-200">${escapeHtml(c.name)}</td><td data-label="Current utilization" class="w-2/5 py-3 pr-4"><div class="flex items-center gap-3"><div class="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full ${utilization >= 70 ? 'bg-rose-400' : utilization >= 30 ? 'bg-amber-300' : 'bg-emerald-400'}" style="width:${utilization}%"></div></div><span class="mono w-10 text-right text-[11px] text-slate-400">${utilization.toFixed(0)}%</span></div></td><td data-label="Payment to target" class="py-3 text-right mono text-xs ${need > 0 ? 'text-indigo-200' : 'text-emerald-300'}">${need > 0 ? 'AED ' + formatAED(need) : 'On target'}</td></tr>`;
+                pay += `<tr class="border-t border-white/5"><td data-label="Card" class="py-3 pr-4 font-medium text-slate-200">${escapeHtml(c.name)}</td><td data-label="Current utilization" class="w-2/5 py-3 pr-4"><div class="flex items-center gap-3"><div class="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full ${utilization >= 70 ? 'bg-rose-400' : utilization >= 30 ? 'bg-amber-300' : 'bg-emerald-400'}" style="width:${utilization}%"></div></div><span class="mono w-10 text-right text-[11px] text-slate-400">${utilization.toFixed(0)}%</span></div></td><td data-label="Payment to target" class="py-3 text-right mono text-xs ${need > 0 ? 'text-indigo-200' : 'text-emerald-300'}">${need > 0 ? getCurrencyCode() + ' ' + formatAED(need) : 'On target'}</td></tr>`;
                 const m = txs.filter(t => (t.date || '').startsWith(ym)), sp = ddSum(m.filter(t => txKind(t.type) === 'Purchase' || txKind(t.type) === 'Cash Withdrawal'), t => t.amount), cb = ddSum(m, t => t.cashback);
                 const pj = sp / d * dim, pc = cb / d * dim, ms = ddNum(r.minSpend);
                 projectedSpendTotal += pj;
                 projectedCashbackTotal += pc;
                 const projectedUtilization = lim ? Math.min(100, pj / lim * 100) : 0;
                 const forecastStatus = ms
-                    ? (pj >= ms ? '<span class="text-emerald-300">On track for minimum spend</span>' : `<span class="text-amber-300">AED ${formatAED(ms - pj)} below minimum spend</span>`)
+                    ? (pj >= ms ? '<span class="text-emerald-300">On track for minimum spend</span>' : `<span class="text-amber-300">${getCurrencyCode()} ${formatAED(ms - pj)} below minimum spend</span>`)
                     : '<span class="text-slate-500">No spend target set</span>';
                 fc += `<article class="rounded-xl border border-white/[.07] bg-white/[.025] p-4">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="min-w-0"><h5 class="truncate text-sm font-semibold text-slate-100">${escapeHtml(c.name)}</h5><p class="mt-1 text-[11px] text-slate-500">${forecastStatus}</p></div>
-                        <div class="text-right"><p class="mono text-sm font-semibold text-indigo-200">AED ${formatAED(pj)}</p><p class="mt-0.5 text-[10px] text-slate-500">Projected spend</p></div>
+                        <div class="text-right"><p class="mono text-sm font-semibold text-indigo-200">${getCurrencyCode()} ${formatAED(pj)}</p><p class="mt-0.5 text-[10px] text-slate-500">Projected spend</p></div>
                     </div>
                     <div class="mt-4 grid grid-cols-2 gap-3">
-                        <div class="rounded-lg bg-black/15 px-3 py-2"><p class="text-[10px] uppercase tracking-wider text-slate-500">Projected cashback</p><p class="mono mt-1 text-xs font-semibold text-emerald-300">AED ${formatAED(pc)}</p></div>
+                        <div class="rounded-lg bg-black/15 px-3 py-2"><p class="text-[10px] uppercase tracking-wider text-slate-500">Projected cashback</p><p class="mono mt-1 text-xs font-semibold text-emerald-300">${getCurrencyCode()} ${formatAED(pc)}</p></div>
                         <div class="rounded-lg bg-black/15 px-3 py-2"><p class="text-[10px] uppercase tracking-wider text-slate-500">Spend vs. limit</p><p class="mono mt-1 text-xs font-semibold ${projectedUtilization >= 97 ? 'text-rose-300' : 'text-slate-200'}">${lim ? projectedUtilization.toFixed(0) + '%' : 'No limit set'}${lim && pj / lim > .97 ? ' · Near limit' : ''}</p></div>
                     </div>
                     ${lim ? `<div class="mt-3 h-1 overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full ${projectedUtilization >= 97 ? 'bg-rose-400' : 'bg-indigo-400'}" style="width:${projectedUtilization}%"></div></div>` : ''}
@@ -5378,12 +5505,12 @@
             const overallUtilization = tl ? to / tl * 100 : 0;
             const availableCredit = Math.max(0, tl - to);
             const yearSummary = `<div class="grid gap-3 sm:grid-cols-2">
-                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-500">Cashback earned · ${now.getFullYear()}</p><p class="mono mt-2 text-lg font-semibold text-emerald-300">AED ${formatAED(totalCashback)}</p></div>
-                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-500">Purchase spend · ${now.getFullYear()}</p><p class="mono mt-2 text-lg font-semibold text-slate-100">AED ${formatAED(totalYearSpend)}</p></div>
+                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-500">Cashback earned · ${now.getFullYear()}</p><p class="mono mt-2 text-lg font-semibold text-emerald-300">${getCurrencyCode()} ${formatAED(totalCashback)}</p></div>
+                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-500">Purchase spend · ${now.getFullYear()}</p><p class="mono mt-2 text-lg font-semibold text-slate-100">${getCurrencyCode()} ${formatAED(totalYearSpend)}</p></div>
                 </div>
                 <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-500">Top cashback card</p><p class="mt-2 truncate text-sm font-semibold text-slate-100">${escapeHtml(ranked[0]?.name || 'No card activity')}</p><p class="mono mt-1 text-xs text-emerald-300">AED ${formatAED(ranked[0]?._yr || 0)}</p></div>
-                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-500">Categories by spend</p><div class="mt-2 flex flex-wrap gap-2">${topCategories.length ? topCategories.map(([name, amount], index) => `<span class="rounded-full border border-white/[.08] bg-white/[.04] px-2.5 py-1 text-[10px] text-slate-300">${index + 1}. ${escapeHtml(name)} · AED ${formatAED(amount)}</span>`).join('') : '<span class="text-xs text-slate-500">No purchase data yet.</span>'}</div></div>
+                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-500">Top cashback card</p><p class="mt-2 truncate text-sm font-semibold text-slate-100">${escapeHtml(ranked[0]?.name || 'No card activity')}</p><p class="mono mt-1 text-xs text-emerald-300">${getCurrencyCode()} ${formatAED(ranked[0]?._yr || 0)}</p></div>
+                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-500">Categories by spend</p><div class="mt-2 flex flex-wrap gap-2">${topCategories.length ? topCategories.map(([name, amount], index) => `<span class="rounded-full border border-white/[.08] bg-white/[.04] px-2.5 py-1 text-[10px] text-slate-300">${index + 1}. ${escapeHtml(name)} · ${getCurrencyCode()} ${formatAED(amount)}</span>`).join('') : '<span class="text-xs text-slate-500">No purchase data yet.</span>'}</div></div>
                 </div>`;
             const content = `<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
                     <div><p class="text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-300">Portfolio overview</p><p class="mt-1 text-xs text-slate-500">A snapshot of card utilization, projected month-end rewards, and cashback performance.</p></div>
@@ -5391,12 +5518,12 @@
                 </div>
                 <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
                     <div class="rounded-xl border border-indigo-400/15 bg-indigo-400/[.06] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-400">Portfolio utilization</p><p class="mono mt-2 text-xl font-semibold text-indigo-200">${overallUtilization.toFixed(0)}%</p><p class="mt-1 text-[10px] text-slate-500">Across active cards</p></div>
-                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-400">Outstanding</p><p class="mono mt-2 text-lg font-semibold text-slate-100">AED ${formatAED(to)}</p><p class="mt-1 text-[10px] text-slate-500">Current card balances</p></div>
-                    <div class="rounded-xl border border-emerald-400/15 bg-emerald-400/[.05] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-400">Available credit</p><p class="mono mt-2 text-lg font-semibold text-emerald-200">AED ${formatAED(availableCredit)}</p><p class="mt-1 text-[10px] text-slate-500">Of AED ${formatAED(tl)} total limit</p></div>
-                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-400">Month-end cashback</p><p class="mono mt-2 text-lg font-semibold text-emerald-300">AED ${formatAED(projectedCashbackTotal)}</p><p class="mt-1 text-[10px] text-slate-500">Projected from month-to-date</p></div>
+                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-400">Outstanding</p><p class="mono mt-2 text-lg font-semibold text-slate-100">${getCurrencyCode()} ${formatAED(to)}</p><p class="mt-1 text-[10px] text-slate-500">Current card balances</p></div>
+                    <div class="rounded-xl border border-emerald-400/15 bg-emerald-400/[.05] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-400">Available credit</p><p class="mono mt-2 text-lg font-semibold text-emerald-200">${getCurrencyCode()} ${formatAED(availableCredit)}</p><p class="mt-1 text-[10px] text-slate-500">Of ${getCurrencyCode()} ${formatAED(tl)} total limit</p></div>
+                    <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-400">Month-end cashback</p><p class="mono mt-2 text-lg font-semibold text-emerald-300">${getCurrencyCode()} ${formatAED(projectedCashbackTotal)}</p><p class="mt-1 text-[10px] text-slate-500">Projected from month-to-date</p></div>
                 </div>
                 ${section('Credit health', 'Utilization & payoff', 'Estimate the payment needed to bring each card down to your target utilization.', `<div class="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-white/[.06] bg-black/10 p-3"><label for="dd-target" class="text-xs text-slate-400">Target utilization</label><div class="flex items-center gap-2"><input id="dd-target" type="number" min="1" max="100" step="1" value="${target}" class="w-20 rounded-lg border border-white/10 bg-black/20 px-2 py-1.5 text-sm text-slate-100"><span class="text-xs text-slate-500">%</span><button type="button" onclick="ddInsights(document.getElementById('dd-target').value, false)" class="rounded-lg bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/25">Update</button></div><span class="ml-auto text-[10px] text-slate-500">Portfolio average: ${overallUtilization.toFixed(0)}%</span></div>${table(['Card', 'Current utilization', 'Payment to target'], pay)}`, 'insights-credit-health')}
-                ${section('Month-end projection', 'Spend & cashback forecast', 'Estimates month-end totals by extending current daily spend and cashback through the remaining days.', fc ? `<div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-400/10 bg-indigo-400/[.04] px-4 py-3"><span class="text-xs text-slate-400">Projected portfolio spend</span><span class="mono text-sm font-semibold text-indigo-200">AED ${formatAED(projectedSpendTotal)}</span></div><div class="grid gap-3 md:grid-cols-2">${fc}</div>` : '<p class="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-xs text-slate-500">Add an active card to see a month-end forecast.</p>')}
+                ${section('Month-end projection', 'Spend & cashback forecast', 'Estimates month-end totals by extending current daily spend and cashback through the remaining days.', fc ? `<div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-400/10 bg-indigo-400/[.04] px-4 py-3"><span class="text-xs text-slate-400">Projected portfolio spend</span><span class="mono text-sm font-semibold text-indigo-200">${getCurrencyCode()} ${formatAED(projectedSpendTotal)}</span></div><div class="grid gap-3 md:grid-cols-2">${fc}</div>` : '<p class="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-xs text-slate-500">Add an active card to see a month-end forecast.</p>')}
                 ${section('Year in review', String(now.getFullYear()), 'Your cashback and spending highlights for this year.', yearSummary)}`;
             const insightsContent = document.getElementById('insights-content');
             if (!insightsContent) throw new Error('Insights screen container is missing.');
@@ -5455,7 +5582,7 @@
                 answer = `${ranked[0][0]} had the most transactions in ${monthName}: ${ranked[0][1]} transactions.`;
             } else if (text.includes('cashback')) {
                 const cashback = monthTransactions.reduce((sum, t) => sum + (parseFloat(t.cashback) || 0), 0);
-                answer = `You earned AED ${formatAED(cashback)} in cashback for ${monthName}.`;
+                answer = `You earned ${getCurrencyCode()} ${formatAED(cashback)} in cashback for ${monthName}.`;
             } else if (text.includes('spent') || text.includes('spend')) {
                 const spendTransactions = monthTransactions.filter(t => isSpendKind(t.type));
                 const spend = spendTransactions.reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
@@ -5467,25 +5594,67 @@
                     });
                     const ranked = Object.entries(totals).sort((a, b) => b[1] - a[1]);
                     answer = ranked.length
-                        ? `${ranked[0][0]} had the highest spend in ${monthName}: AED ${formatAED(ranked[0][1])}.`
+                        ? `${ranked[0][0]} had the highest spend in ${monthName}: ${getCurrencyCode()} ${formatAED(ranked[0][1])}.`
                         : `No card spend was found for ${monthName}.`;
                 } else {
-                    answer = `Your total spend in ${monthName} was AED ${formatAED(spend)}.`;
+                    answer = `Your total spend in ${monthName} was ${getCurrencyCode()} ${formatAED(spend)}.`;
                 }
             } else if (text.includes('highest balance') || text.includes('outstanding')) {
                 const ranked = cards.map(c => ({ name: c.name, value: calculateOutstanding(cardTxList(c), localDateKey(), c).outstanding }))
                     .sort((a, b) => b.value - a.value);
                 answer = ranked.length
-                    ? `${ranked[0].name} has the highest outstanding balance: AED ${formatAED(ranked[0].value)}.`
+                    ? `${ranked[0].name} has the highest outstanding balance: ${getCurrencyCode()} ${formatAED(ranked[0].value)}.`
                     : 'I could not find any saved cards.';
             } else {
                 answer = 'I can answer about spending, card usage, cashback, and outstanding balances. Try: “Which card had the most transactions last month?”';
             }
             aiAddMessage(answer, 'assistant');
         }
-        // ---- Sync rules + reconciliation with Supabase (localStorage stays as an offline cache) ----
+        // ---- Sync rules, reconciliation + budgets with Supabase (localStorage stays as an offline cache) ----
         let ddDbWarned = false;
         function ddDbFail(e) { console.warn('DueDates rules sync:', e); if (!ddDbWarned) { ddDbWarned = true; showToast('Rules saved on this device only. Run duedates_rules_tables.sql in Supabase to sync.', { tone: 'error' }); } }
+        let ddBudgetDbWarned = false;
+        function ddBudgetDbFail(error) {
+            console.warn('DueDates category budget sync:', error);
+            if (!ddBudgetDbWarned) {
+                ddBudgetDbWarned = true;
+                showToast('Category budget is saved on this device only. Run duedates_budget_tables.sql in Supabase to enable sync.', { tone: 'error' });
+            }
+        }
+        async function ddPushBudget(month, category, amount) {
+            if (!_supabase || !currentUserId) return true;
+            try {
+                let result;
+                const normalizedMonth = String(month || '');
+                const normalizedCategory = String(category || '').trim();
+                if (!/^\d{4}-\d{2}$/.test(normalizedMonth) || !normalizedCategory ||
+                    (amount !== null && (!Number.isFinite(Number(amount)) || Number(amount) <= 0))) {
+                    console.warn('Skipped invalid category budget sync:', { month, category, amount });
+                    return false;
+                }
+                if (amount === null) {
+                    result = await _supabase.from('budgets').delete()
+                        .eq('user_id', currentUserId)
+                        .eq('month', normalizedMonth)
+                        .eq('category', normalizedCategory);
+                } else {
+                    result = await _supabase.from('budgets').upsert({
+                        user_id: currentUserId,
+                        month: normalizedMonth,
+                        category: normalizedCategory,
+                        amount: Number(amount)
+                    }, { onConflict: 'user_id,month,category' });
+                }
+                if (result.error) {
+                    ddBudgetDbFail(result.error);
+                    return false;
+                }
+                return true;
+            } catch (error) {
+                ddBudgetDbFail(error);
+                return false;
+            }
+        }
         async function ddPushRules(id, rules) {
             if (!_supabase || !currentUserId) return;
             try { const { error } = await _supabase.from('card_rules').upsert({ user_id: currentUserId, card_id: String(id), rules, updated_at: new Date().toISOString() }, { onConflict: 'user_id,card_id' }); if (error) ddDbFail(error); } catch (e) { ddDbFail(e); }
@@ -5496,20 +5665,56 @@
         }
         async function ddLoadFromDB() {
             try {
-                const [r1, r2] = await Promise.all([_supabase.from('card_rules').select('card_id,rules'), _supabase.from('cashback_recon').select('card_id,month,received')]);
-                if (r1.error || r2.error) { ddDbFail(r1.error || r2.error); return; }
+                const budgetRequest = Promise.resolve(
+                    _supabase.from('budgets').select('month,category,amount').eq('user_id', currentUserId)
+                ).catch(error => ({ data: null, error }));
+                const [r1, r2, budgetResult] = await Promise.all([
+                    _supabase.from('card_rules').select('card_id,rules'),
+                    _supabase.from('cashback_recon').select('card_id,month,received'),
+                    budgetRequest
+                ]);
                 const lr = ddLoad('dd-card-rules'), lc = ddLoad('dd-recon');
-                if (!r1.data.length && !r2.data.length && (Object.keys(lr).length || Object.keys(lc).length)) {
+                if (r1.error || r2.error) {
+                    ddDbFail(r1.error || r2.error);
+                } else if (!r1.data.length && !r2.data.length && (Object.keys(lr).length || Object.keys(lc).length)) {
                     // first run after the migration: push this device's saved rules up
                     for (const id of Object.keys(lr)) await ddPushRules(id, lr[id]);
                     for (const id of Object.keys(lc)) for (const m of Object.keys(lc[id])) await ddPushRecon(id, m, lc[id][m]);
-                    return;
+                } else {
+                    const rules = {}, recon = {};
+                    r1.data.forEach(x => { rules[x.card_id] = x.rules || {}; });
+                    r2.data.forEach(x => { (recon[x.card_id] = recon[x.card_id] || {})[x.month] = x.received ?? ''; });
+                    ddSave('dd-card-rules', rules); ddSave('dd-recon', recon);
                 }
-                const rules = {}, recon = {};
-                r1.data.forEach(x => { rules[x.card_id] = x.rules || {}; });
-                r2.data.forEach(x => { (recon[x.card_id] = recon[x.card_id] || {})[x.month] = x.received ?? ''; });
-                ddSave('dd-card-rules', rules); ddSave('dd-recon', recon); render();
-            } catch (e) { ddDbFail(e); }
+                if (budgetResult.error) {
+                    ddBudgetDbFail(budgetResult.error);
+                } else {
+                    const localBudgets = ddLoad('dd-category-budgets');
+                    if (!budgetResult.data.length && Object.keys(localBudgets).length) {
+                        for (const month of Object.keys(localBudgets)) {
+                            const monthBudgets = localBudgets[month];
+                            if (!monthBudgets || typeof monthBudgets !== 'object' || Array.isArray(monthBudgets)) continue;
+                            for (const category of Object.keys(monthBudgets)) {
+                                await ddPushBudget(month, category, monthBudgets[category]);
+                            }
+                        }
+                    } else {
+                        const budgets = {};
+                        budgetResult.data.forEach(row => {
+                            const month = String(row.month || '');
+                            const category = String(row.category || '').trim();
+                            const amount = Number(row.amount);
+                            if (!/^\d{4}-\d{2}$/.test(month) || !category || !Number.isFinite(amount) || amount <= 0) return;
+                            (budgets[month] = budgets[month] || {})[category] = amount;
+                        });
+                        ddSave('dd-category-budgets', budgets);
+                    }
+                }
+                render();
+                ddBudget(false);
+            } catch (e) {
+                ddDbFail(e);
+            }
         }
         function updatePrivacyToggle(on) {
             const toggle = document.getElementById('privacy-mode-toggle');
@@ -5593,6 +5798,9 @@
                 document.body.classList.toggle('dd-private', on);
                 updatePrivacyToggle(on);
                 updateThemeToggle(document.documentElement.classList.contains('dark'));
+                const currencySelect = document.getElementById('currency-setting');
+                if (currencySelect) currencySelect.value = currencyCode;
+                updateCurrencyLabels();
             });
         })();
 
@@ -5736,14 +5944,14 @@
                     <div class="cc-metrics">
                         <div class="cc-metric">
                             <p class="cc-lbl">Balance</p>
-                            <p class="cc-amt mt-1 ${balClass}"><span class="cc-currency">AED</span> ${formatAED(balance)}</p>
+                            <p class="cc-amt mt-1 ${balClass}"><span class="cc-currency">${getCurrencyCode()}</span> ${formatAED(balance)}</p>
                         </div>
                         <div class="cc-metric cc-metric-limit">
                             <p class="cc-lbl">Spent this month</p>
-                            <p class="cc-limit mt-1"><span class="cc-currency">AED</span> ${formatAED(monthSpend)}</p>
+                            <p class="cc-limit mt-1"><span class="cc-currency">${getCurrencyCode()}</span> ${formatAED(monthSpend)}</p>
                         </div>
                     </div>
-                    <div class="cc-track" title="AED ${formatAED(monthSpend)} spent this month">
+                    <div class="cc-track" title="${getCurrencyCode()} ${formatAED(monthSpend)} spent this month">
                         <div class="cc-fill" style="width: ${pct}%; ${barStyle}"></div>
                     </div>
                     <div class="cc-footer-main"><span class="cc-foot">${c.last4 ? '•••• ' + escapeHtml(c.last4) : '&nbsp;'}</span>${balance < 0 ? '<span class="cc-badge red">Overdrawn</span>' : ''}</div>
@@ -5770,7 +5978,7 @@
         async function debitTopUp(cardId) {
             const c = cards.find(x => String(x.id) === String(cardId));
             if (!c) return;
-            const input = prompt(`Add money to ${c.name}. Amount (AED):`, '');
+            const input = prompt(`Add money to ${c.name}. Amount (${getCurrencyCode()}):`, '');
             if (input === null) return;
             const amount = parseFloat(input);
             if (isNaN(amount) || amount <= 0) { showToast('Enter an amount above 0.', { tone: 'error' }); return; }
@@ -5781,7 +5989,7 @@
             transactions.unshift(tx);
             const ok = await saveTransactionToDB(tx);
             render();
-            if (ok !== false) showToast(`AED ${formatAED(amount)} added to ${c.name}.`, { tone: 'success' });
+            if (ok !== false) showToast(`${getCurrencyCode()} ${formatAED(amount)} added to ${c.name}.`, { tone: 'success' });
         }
         function mobileCardHtml(c, balance, balanceLabel) {
             const theme = resolveCardColor(c.colorGradient);
@@ -5802,7 +6010,7 @@
                         </div>
                         <div class="mobile-card-balance">
                             <span>${balanceLabel}</span>
-                            <strong>AED ${formatAED(balance)}</strong>
+                            <strong>${getCurrencyCode()} ${formatAED(balance)}</strong>
                         </div>
                         <div class="mobile-card-chip-row">
                             <span class="cc-chip ${cardChipClass(theme)} mobile-card-chip" aria-hidden="true"></span>
@@ -5905,8 +6113,8 @@
                     t => t.amount
                 );
                 detailRowsBeforeCashback = `
-                    ${row('Spent this month', `AED ${formatAED(monthSpend)}`)}
-                    ${row('Income this month', `AED ${formatAED(income)}`)}`;
+                    ${row('Spent this month', `${getCurrencyCode()} ${formatAED(monthSpend)}`)}
+                    ${row('Income this month', `${getCurrencyCode()} ${formatAED(income)}`)}`;
             } else {
                 const spendPercent = limit > 0 ? monthSpend / limit * 100 : 0;
                 const rules = ddRule(c);
@@ -5920,12 +6128,12 @@
                     t => t.amount
                 );
                 detailRowsBeforeCashback = `
-                    ${row('Remaining limit', `AED ${formatAED(limit - outstanding.outstanding)}`, limit - outstanding.outstanding < 0 ? 'is-negative' : '')}
-                    ${row('Spend this month', `AED ${formatAED(monthSpend)} · ${spendPercent.toFixed(1)}%`)}`;
+                    ${row('Remaining limit', `${getCurrencyCode()} ${formatAED(limit - outstanding.outstanding)}`, limit - outstanding.outstanding < 0 ? 'is-negative' : '')}
+                    ${row('Spend this month', `${getCurrencyCode()} ${formatAED(monthSpend)} · ${spendPercent.toFixed(1)}%`)}`;
                 detailRowsAfterCashback = `
-                    ${row('Outstanding after all pending cashback credits', `AED ${formatAED(outstanding.afterPending)}`)}
-                    ${minimumSpend > 0 ? row('Min spend', `AED ${formatAED(qualifyingSpend)} / ${formatAED(minimumSpend)}`) : ''}
-                    ${overallCapLeft === null ? '' : `<p class="mobile-card-detail-note">AED ${formatAED(overallCapLeft)} cap left on overall monthly cashback</p>`}`;
+                    ${row('Outstanding after all pending cashback credits', `${getCurrencyCode()} ${formatAED(outstanding.afterPending)}`)}
+                    ${minimumSpend > 0 ? row('Min spend', `${getCurrencyCode()} ${formatAED(qualifyingSpend)} / ${formatAED(minimumSpend)}`) : ''}
+                    ${overallCapLeft === null ? '' : `<p class="mobile-card-detail-note">${getCurrencyCode()} ${formatAED(overallCapLeft)} cap left on overall monthly cashback</p>`}`;
             }
 
             return `
@@ -6111,7 +6319,7 @@
                     </div>
                     <div class="flex justify-between text-[11px]">
                         <span class="text-slate-500 dark:text-slate-400">Outstanding after all pending cashback credits</span>
-                        <span class="font-semibold text-slate-800 dark:text-slate-200">AED ${formatAED(ob.afterPending)}</span>
+                        <span class="font-semibold text-slate-800 dark:text-slate-200">${getCurrencyCode()} ${formatAED(ob.afterPending)}</span>
                     </div>` : '';
 
                 // Active EMI plans: Purchases on this card converted to installments that
@@ -6132,7 +6340,7 @@
                             <div class="flex items-center justify-between gap-2 text-[11px] bg-slate-100 dark:bg-slate-800 rounded-md px-2 py-1.5">
                                 <div class="min-w-0">
                                     <p class="font-medium text-slate-700 dark:text-slate-300 truncate">${escapeHtml(t.desc || 'Purchase')}</p>
-                                    <p class="text-slate-500 dark:text-slate-400">AED ${formatAED(nextPaymentAmount)}/mo · ${t.emiRemainingMonths} of ${t.emiTotalMonths} left</p>
+                                    <p class="text-slate-500 dark:text-slate-400">${getCurrencyCode()} ${formatAED(nextPaymentAmount)}/mo · ${t.emiRemainingMonths} of ${t.emiTotalMonths} left</p>
                                 </div>
                                 <button onclick="logEmiInstallment('${t.id}')" class="shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-2 py-1 rounded-md transition">Log Payment</button>
                             </div>
@@ -6170,25 +6378,25 @@
                         <div class="cc-metrics">
                             <div class="cc-metric">
                                 <p class="cc-lbl">Outstanding</p>
-                                <p class="cc-amt mt-1 ${obClass}"><span class="cc-currency">AED</span> ${formatAED(ob.outstanding)}<span class="text-[10px] font-medium">${obSuffix}</span></p>
+                                <p class="cc-amt mt-1 ${obClass}"><span class="cc-currency">${getCurrencyCode()}</span> ${formatAED(ob.outstanding)}<span class="text-[10px] font-medium">${obSuffix}</span></p>
                             </div>
                             <div class="cc-metric cc-metric-limit">
                                 <p class="cc-lbl">Limit</p>
-                                <p class="cc-limit mt-1"><span class="cc-currency">AED</span> ${formatAED(totalLimit)}</p>
+                                <p class="cc-limit mt-1"><span class="cc-currency">${getCurrencyCode()}</span> ${formatAED(totalLimit)}</p>
                             </div>
                         </div>
-                        <div class="cc-track" title="AED ${currentMonthSpend.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} spent this month · ${rawPercentageOfTotal.toFixed(1)}% of limit">
+                        <div class="cc-track" title="${getCurrencyCode()} ${currentMonthSpend.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} spent this month · ${rawPercentageOfTotal.toFixed(1)}% of limit">
                             <div class="cc-fill" style="width: ${percentage}%; ${barStyle}"></div>
                         </div>
                         ${footer.html}
                         <div id="card-details-${c.id}" class="${openCardDetails.has(c.id) ? '' : 'hidden'} cc-more pt-4 space-y-2">
                             <div class="flex justify-between text-[11px]">
                                 <span class="text-slate-400">Remaining limit</span>
-                                <span class="mono font-semibold text-slate-100">AED ${formatAED(totalLimit - ob.outstanding)}</span>
+                                <span class="mono font-semibold text-slate-100">${getCurrencyCode()} ${formatAED(totalLimit - ob.outstanding)}</span>
                             </div>
                             <div class="flex justify-between text-[11px]">
                                 <span class="text-slate-400">Spend this month</span>
-                                <span class="mono ${rawPercentageOfTotal >= 97 ? 'text-red-400 font-bold' : 'text-slate-200'}">AED ${currentMonthSpend.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} · ${rawPercentageOfTotal.toFixed(1)}%</span>
+                                <span class="mono ${rawPercentageOfTotal >= 97 ? 'text-red-400 font-bold' : 'text-slate-200'}">${getCurrencyCode()} ${currentMonthSpend.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} · ${rawPercentageOfTotal.toFixed(1)}%</span>
                             </div>
                             <details ${openCalcCards.has(c.id) ? 'open' : ''} ontoggle="setCalcOpen('${c.id}', this.open)">
                                 <summary class="cursor-pointer text-[11px] text-indigo-300 hover:text-indigo-200 font-medium select-none">How it's calculated</summary>
@@ -6245,15 +6453,15 @@
             const hiddenOffCount = showDisabledCards ? 0 : disabledCount;
             totalLimitEl.innerHTML = `
                 <p class="text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">Total Card Limit</p>
-                <p class="text-xl font-bold text-slate-900 dark:text-slate-100">AED ${formatAED(grandLimit)}</p>
-                ${debitCount > 0 ? `<p class="text-[10px] text-slate-500 dark:text-slate-400">Debit balance (${debitCount} card${debitCount === 1 ? '' : 's'}): AED ${formatAED(debitTotal)}</p>` : ''}
+                <p class="text-xl font-bold text-slate-900 dark:text-slate-100">${getCurrencyCode()} ${formatAED(grandLimit)}</p>
+                ${debitCount > 0 ? `<p class="text-[10px] text-slate-500 dark:text-slate-400">Debit balance (${debitCount} card${debitCount === 1 ? '' : 's'}): ${getCurrencyCode()} ${formatAED(debitTotal)}</p>` : ''}
                 ${hiddenOffCount > 0 ? `<p class="text-[10px] text-amber-400/80">${hiddenOffCount} disabled card${hiddenOffCount === 1 ? '' : 's'} excluded</p>` : ''}
             `;
 
             const totalClass = grandOutstanding < 0 ? 'text-emerald-600' : 'text-slate-900 dark:text-slate-100';
             totalEl.innerHTML = `
                 <p class="text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400">Total Outstanding</p>
-                <p class="text-xl font-bold ${totalClass}">AED ${formatAED(grandOutstanding)}</p>
+                <p class="text-xl font-bold ${totalClass}">${getCurrencyCode()} ${formatAED(grandOutstanding)}</p>
                 ${grandPending > 0 ? `<p class="text-[10px] text-emerald-600 dark:text-emerald-500">${formatAED(grandPending)} cashback pending across all cards</p>` : ''}
             `;
             updateShellWidgets(grandOutstanding, grandPending);
@@ -6812,7 +7020,7 @@
                 ? `${rangeDescription}; the remaining ${rangeUnit}s through ${bins[bins.length - 1].title} are blank`
                 : rangeDescription;
             const ariaLabel = hasActivity
-                ? `${rangeFrequency} spending: ${totalCount} purchase or cash withdrawal ${totalCountLabel} totaling AED ${formatAED(totalAmount)} from ${chartDescription}. Use the arrow keys to select a ${rangeUnit}.`
+                ? `${rangeFrequency} spending: ${totalCount} purchase or cash withdrawal ${totalCountLabel} totaling ${getCurrencyCode()} ${formatAED(totalAmount)} from ${chartDescription}. Use the arrow keys to select a ${rangeUnit}.`
                 : `No purchase or cash withdrawal spending from ${chartDescription}. Use the arrow keys to select a ${rangeUnit}.`;
             const xPositions = bins.map((bin, index) => bins.length === 1
                 ? chartWidth / 2
@@ -6851,7 +7059,7 @@
                     <path class="activity-trend-line" d="${linePath}"></path>
                     ${bins.map((bin, index) => tickIndexes.has(index) ? `<g>
                         <title>${index < activeBinCount
-                            ? `${escapeHtml(bin.title)}: ${counts[index]} spending ${counts[index] === 1 ? 'transaction' : 'transactions'}, AED ${formatAED(amounts[index])}`
+                            ? `${escapeHtml(bin.title)}: ${counts[index]} spending ${counts[index] === 1 ? 'transaction' : 'transactions'}, ${getCurrencyCode()} ${formatAED(amounts[index])}`
                             : `${escapeHtml(bin.title)}: Future period; not plotted`}</title>
                         <text class="activity-trend-label" data-index="${index}" x="${xPositions[index]}" y="149"
                             text-anchor="${bins.length > 1 && index === 0 ? 'start' : bins.length > 1 && index === bins.length - 1 ? 'end' : 'middle'}">${escapeHtml(bin.label)}</text>
@@ -6869,7 +7077,7 @@
                 const point = points[selectedIndex];
                 const bin = bins[selectedIndex];
                 const countLabel = counts[selectedIndex] === 1 ? 'transaction' : 'transactions';
-                const summary = `${bin.title}: ${counts[selectedIndex]} spending ${countLabel}, AED ${formatAED(amounts[selectedIndex])}`;
+                const summary = `${bin.title}: ${counts[selectedIndex]} spending ${countLabel}, ${getCurrencyCode()} ${formatAED(amounts[selectedIndex])}`;
                 
                 svg.querySelectorAll('.activity-trend-label').forEach(label => {
                     label.classList.toggle('is-selected', Number(label.dataset.index) === selectedIndex);
@@ -6923,7 +7131,7 @@
             if (visibleTransactions.length === 0) {
                 if (tbody) tbody.innerHTML = `<tr><td colspan="${visibleColumnCount}" class="p-6 text-center text-xs text-slate-400 dark:text-slate-500">No transactions recorded yet.</td></tr>`;
                 currentReportTransactions = [];
-                renderFinancialPerformance({}, {}, 0);
+                renderFinancialPerformance();
                 renderSummaryTable();
                 renderCardsList();
                 renderOverviewDashboard();
@@ -7095,11 +7303,11 @@
                                         <div class="tx-date-group-totals" role="group" aria-label="Daily totals">
                                             <span class="tx-date-group-total tx-date-group-total-expense">
                                                 <!--<span class="tx-date-group-total-label">Expense</span>-->
-                                                <span class="tx-date-group-total-amount">AED ${formatAED(dateTotals.expense)}</span>
+                                                <span class="tx-date-group-total-amount">${getCurrencyCode()} ${formatAED(dateTotals.expense)}</span>
                                             </span>
                                             <span class="tx-date-group-total tx-date-group-total-income">
                                                 <!--<span class="tx-date-group-total-label">Income</span>-->
-                                                <span class="tx-date-group-total-amount">AED ${formatAED(dateTotals.income)}</span>
+                                                <span class="tx-date-group-total-amount">${getCurrencyCode()} ${formatAED(dateTotals.income)}</span>
                                             </span>
                                         </div>
                                     </div>
@@ -7120,7 +7328,7 @@
                 if (arrowEl) arrowEl.innerHTML = sortArrow(col);
             });
             currentReportTransactions = visibleTransactions;
-            renderFinancialPerformance(monthlyData, categoryMap, totalSpend);
+            renderFinancialPerformance();
             renderSummaryTable();
             renderCardsList();
             renderOverviewDashboard();
@@ -7295,7 +7503,7 @@
             });
             chart.setAttribute('role', 'img');
             chart.dataset.period = period;
-            chart.setAttribute('aria-label', `${period === 'week' ? 'Last 7 days' : 'Monthly'} ${walletType} card transactions: expenses AED ${formatAED(expenseTotal)}${showIncome ? `, income AED ${formatAED(incomeTotal)}` : ''}`);
+            chart.setAttribute('aria-label', `${period === 'week' ? 'Last 7 days' : 'Monthly'} ${walletType} card transactions: expenses ${getCurrencyCode()} ${formatAED(expenseTotal)}${showIncome ? `, income ${getCurrencyCode()} ${formatAED(incomeTotal)}` : ''}`);
             chart.classList.toggle('is-expense-only', !showIncome);
             const expensePeakIndex = expenseMax > 0 ? expenseTotals.indexOf(expenseMax) : -1;
             const incomePeakIndex = incomeMax > 0 ? incomeTotals.indexOf(incomeMax) : -1;
@@ -7308,8 +7516,8 @@
                         const expense = expenseTotals[index];
                         const income = incomeTotals[index];
                         const title = showIncome
-                            ? `${bin.title} · Expense AED ${formatAED(expense)} · Income AED ${formatAED(income)}`
-                            : `${bin.title} · Expense AED ${formatAED(expense)}`;
+                            ? `${bin.title} · Expense ${getCurrencyCode()} ${formatAED(expense)} · Income ${getCurrencyCode()} ${formatAED(income)}`
+                            : `${bin.title} · Expense ${getCurrencyCode()} ${formatAED(expense)}`;
                         return `<div class="overview-chart-column" title="${escapeHtml(title)}">
                             <span class="overview-chart-bar-group">
                                 <span class="overview-chart-bar expense ${index === expensePeakIndex ? 'peak' : ''}" style="height:${barHeight(expense)}%"></span>
@@ -7328,8 +7536,8 @@
                 </div>`;
             const totalsMarkup = `
                 <div class="overview-chart-total">
-                    <span class="overview-chart-total-item"><i class="overview-chart-swatch expense"></i>Expense<strong class="mono">AED ${formatAED(expenseTotal)}</strong></span>
-                    ${showIncome ? `<span class="overview-chart-total-item"><i class="overview-chart-swatch income"></i>Income<strong class="mono">AED ${formatAED(incomeTotal)}</strong></span>` : ''}
+                    <span class="overview-chart-total-item"><i class="overview-chart-swatch expense"></i>Expense<strong class="mono">${getCurrencyCode()} ${formatAED(expenseTotal)}</strong></span>
+                    ${showIncome ? `<span class="overview-chart-total-item"><i class="overview-chart-swatch income"></i>Income<strong class="mono">${getCurrencyCode()} ${formatAED(incomeTotal)}</strong></span>` : ''}
                 </div>`;
             chart.innerHTML = `${totalsMarkup}${graphMarkup}`;
         }
@@ -7366,7 +7574,7 @@
                 return `<article class="overview-activity-row">
                     <span class="overview-activity-icon ${amountClass}" aria-hidden="true">${escapeHtml(initial)}</span>
                     <span class="overview-activity-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(subtitle)}</small></span>
-                    <strong class="overview-activity-amount mono ${amountClass}">${sign}AED ${formatAED(Math.abs(amount))}</strong>
+                    <strong class="overview-activity-amount mono ${amountClass}">${sign}${getCurrencyCode()} ${formatAED(Math.abs(amount))}</strong>
                 </article>`;
             }).join('') : '<p class="overview-empty">No activity yet. Log a transaction to see it here.</p>';
         }
@@ -7488,7 +7696,28 @@
 
         function setFinancialPeriod(period) {
             if (!['week', 'month', 'ytd', 'all'].includes(period)) return;
+            if (financialOverviewMode === 'budget' && period !== 'month') return;
             financialPeriod = period;
+            if (financialOverviewMode === 'status') financialStatusPeriod = period;
+            renderTransactionsAndMetrics();
+        }
+
+        function setFinancialOverviewMode(mode) {
+            if (!['budget', 'status'].includes(mode) || mode === financialOverviewMode) return;
+            if (financialOverviewMode === 'status') financialStatusPeriod = financialPeriod;
+            financialOverviewMode = mode;
+            if (mode === 'budget') {
+                financialPeriod = 'month';
+                financialPeriodSelection.month = localMonthKey(new Date());
+            } else {
+                financialPeriod = financialStatusPeriod;
+            }
+            renderTransactionsAndMetrics();
+        }
+
+        function setFinancialBreakdownType(type) {
+            if (!['income', 'expense'].includes(type)) return;
+            financialBreakdownType = type;
             renderTransactionsAndMetrics();
         }
 
@@ -7502,25 +7731,27 @@
             renderTransactionsAndMetrics();
         }
 
-        function renderFinancialPerformance(monthlyData, categoryMap, totalSpend) {
+        function renderFinancialPerformance() {
             const report = document.getElementById('financial-performance-report');
             if (!report) return;
-            const existingChartWidth = report.querySelector('.statistics-chart')?.clientWidth;
-            const chartWidth = Math.max(1, Math.round(existingChartWidth || 320));
 
             const now = new Date();
             const currentMonth = localMonthKey(now);
-            const currentYear = String(now.getFullYear());
             const dateKeyOf = transaction => String(transaction.date || '').slice(0, 10);
             const availableTransactions = currentReportTransactions.filter(transaction =>
                 /^\d{4}-\d{2}-\d{2}$/.test(dateKeyOf(transaction)));
+            const monthlyBudgets = financialOverviewMode === 'budget' ? ddLoad('dd-monthly-budget') : {};
             const weekKeys = [...new Set(availableTransactions.map(transaction => {
                 const dateKey = dateKeyOf(transaction);
                 const weekStart = new Date(`${dateKey}T00:00:00`);
                 weekStart.setDate(weekStart.getDate() - weekStart.getDay());
                 return `${dateKey.slice(0, 7)}|${localDateKey(weekStart)}`;
             }))].sort();
-            const monthKeys = [...new Set(availableTransactions.map(transaction => dateKeyOf(transaction).slice(0, 7)))].sort();
+            const transactionMonthKeys = availableTransactions.map(transaction => dateKeyOf(transaction).slice(0, 7));
+            const budgetMonthKeys = financialOverviewMode === 'budget'
+                ? [...Object.keys(monthlyBudgets).filter(key => /^\d{4}-\d{2}$/.test(key)), currentMonth]
+                : [];
+            const monthKeys = [...new Set([...transactionMonthKeys, ...budgetMonthKeys])].sort();
             const yearKeys = [...new Set(availableTransactions.map(transaction => dateKeyOf(transaction).slice(0, 4)))].sort();
             const weekOptions = weekKeys.map(key => {
                 const [monthKey, weekStartKey] = key.split('|');
@@ -7583,255 +7814,178 @@
                     })
                     : [];
             }
-            monthlyData = {};
-            categoryMap = {};
-            totalSpend = 0;
+            const breakdownTotals = { income: 0, expense: 0 };
+            const breakdownCategories = { income: {}, expense: {} };
             periodTransactions.forEach(transaction => {
-                const amount = parseFloat(transaction.amount) || 0;
-                const cashback = parseFloat(transaction.cashback) || 0;
-                const fee = parseFloat(transaction.serviceCharge) || 0;
-                const monthKey = transaction.date.substring(0, 7);
-                if (!monthlyData[monthKey]) monthlyData[monthKey] = { purchase: 0, withdrawal: 0, repaid: 0, fee: 0, cashback: 0, netReward: 0 };
-                if (txKind(transaction.type) === 'Purchase') {
-                    monthlyData[monthKey].purchase += amount;
-                    totalSpend += amount;
-                }
-                if (txKind(transaction.type) === 'Cash Withdrawal') {
-                    monthlyData[monthKey].withdrawal += amount;
-                    totalSpend += amount;
-                }
-                if (txKind(transaction.type) === 'Repaid') monthlyData[monthKey].repaid += amount;
-                monthlyData[monthKey].fee += fee;
-                monthlyData[monthKey].cashback += cashback;
-                monthlyData[monthKey].netReward += cashback - fee;
-                if (cashback > 0) {
-                    const category = transaction.category || 'Uncategorized';
-                    categoryMap[category] = (categoryMap[category] || 0) + cashback;
-                }
+                const amount = Math.abs(parseFloat(transaction.amount) || 0);
+                if (!amount) return;
+                const kind = txKind(transaction.type);
+                const breakdownType = isSpendKind(transaction.type) || transaction.type === TRANSFER_OUT_TYPE
+                    ? 'expense'
+                    : kind === 'Repaid' || kind === 'Cashback' || transaction.type === TRANSFER_IN_TYPE
+                        ? 'income'
+                        : '';
+                if (!breakdownType) return;
+                const category = String(transaction.category || 'Uncategorized').trim() || 'Uncategorized';
+                breakdownTotals[breakdownType] += amount;
+                breakdownCategories[breakdownType][category] = (breakdownCategories[breakdownType][category] || 0) + amount;
             });
-            const months = Object.keys(monthlyData).filter(month => month !== 'Unknown').sort();
-            const totals = months.reduce((summary, month) => {
-                const data = monthlyData[month];
-                summary.purchase += data.purchase;
-                summary.withdrawal += data.withdrawal;
-                summary.repaid += data.repaid;
-                summary.fee += data.fee;
-                summary.cashback += data.cashback;
-                return summary;
-            }, { purchase: 0, withdrawal: 0, repaid: 0, fee: 0, cashback: 0 });
-            const gross = totals.purchase + totals.withdrawal;
-            const outflow = gross + totals.fee;
-            const netReward = totals.cashback - totals.fee;
-            const capitalTotal = outflow + totals.repaid + totals.cashback || 1;
-            const categories = Object.entries(categoryMap).sort((a, b) => b[1] - a[1]);
-            const maxCategoryCashback = categories.length ? categories[0][1] : 1;
-            const formatValue = value => formatAED(value);
-            const pct = (value, base) => base > 0 ? `${((value / base) * 100).toFixed(1)}%` : '0.0%';
-            const activeButton = period => financialPeriod === period ? 'fp-seg-btn active' : 'fp-seg-btn';
-
-            // Segment widths for the capital bar
-            const barTotal = (totals.purchase + totals.withdrawal + totals.repaid + totals.fee + totals.cashback) || 1;
-            const seg = (value, cls) => value > 0 ? `<div class="fp-seg-fill ${cls}" style="width:${(value / barTotal) * 100}%"></div>` : '';
-            const cur = '<span class="fp-cur">AED</span>';
-            const feeClean = totals.fee <= 0;
-            const catBar = (index, count) => index === 0 ? 'fp-bar-top' : (count >= 3 && index === count - 1) ? 'fp-bar-low' : 'fp-bar-mid';
-            const shownCats = categories.slice(0, 6);
-            let chartBins;
             const allRangeStart = monthKeys[0] || currentMonth;
             const latestRecordedMonth = monthKeys[monthKeys.length - 1] || currentMonth;
             const allRangeEnd = latestRecordedMonth > currentMonth ? latestRecordedMonth : currentMonth;
-            if (financialPeriod === 'week') {
-                const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-                const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-                const fallbackWeekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
-                const selectedWeekStart = activePeriodOption
-                    ? new Date(`${activePeriodOption.weekStart}T00:00:00`)
-                    : fallbackWeekStart;
-                const calendarWeekEnd = new Date(selectedWeekStart);
-                calendarWeekEnd.setDate(calendarWeekEnd.getDate() + 6);
-                const selectedWeekActiveStart = activePeriodOption
-                    ? new Date(`${activePeriodOption.start}T00:00:00`)
-                    : selectedWeekStart < monthStart ? monthStart : selectedWeekStart;
-                const selectedWeekActiveEnd = activePeriodOption
-                    ? new Date(`${activePeriodOption.end}T00:00:00`)
-                    : calendarWeekEnd > monthEnd ? monthEnd : calendarWeekEnd;
-                chartBins = Array.from({ length: 7 }, (_, index) => {
-                    const date = new Date(selectedWeekStart.getFullYear(), selectedWeekStart.getMonth(), selectedWeekStart.getDate() + index);
-                    const key = localDateKey(date);
-                    return {
-                        label: date.toLocaleDateString(undefined, { weekday: 'short' }),
-                        start: key,
-                        end: key,
-                        active: date >= selectedWeekActiveStart && date <= selectedWeekActiveEnd
-                    };
-                });
-            } else if (financialPeriod === 'month') {
-                const [selectedYear, selectedMonth] = (activePeriodOption ? activePeriodOption.key : currentMonth).split('-').map(Number);
-                const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
-                const labeledDays = new Set([1]);
-                for (let day = 6; day <= daysInMonth; day += 5) labeledDays.add(day);
-                labeledDays.add(daysInMonth);
-                chartBins = Array.from({ length: daysInMonth }, (_, index) => {
-                    const day = index + 1;
-                    const date = localDateKey(new Date(selectedYear, selectedMonth - 1, day));
-                    return {
-                        label: labeledDays.has(day) ? String(day) : '',
-                        start: date,
-                        end: date
-                    };
-                });
-            } else if (financialPeriod === 'ytd') {
-                chartBins = Array.from({ length: 12 }, (_, index) => {
-                    const selectedYear = Number(activePeriodOption ? activePeriodOption.key : currentYear);
-                    const month = new Date(selectedYear, index, 1);
-                    const nextMonth = new Date(selectedYear, index + 1, 0);
-                    return {
-                        label: month.toLocaleDateString(undefined, { month: 'short' }),
-                        start: localDateKey(month),
-                        end: localDateKey(nextMonth)
-                    };
-                });
-            } else if (financialPeriod === 'all') {
-                const [startYear, startMonth] = allRangeStart.split('-').map(Number);
-                const [endYear, endMonth] = allRangeEnd.split('-').map(Number);
-                chartBins = [];
-                for (let monthDate = new Date(startYear, startMonth - 1, 1);
-                    monthDate <= new Date(endYear, endMonth - 1, 1);
-                    monthDate = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 1)) {
-                    const firstDay = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
-                    const lastDay = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0);
-                    chartBins.push({
-                        label: firstDay.toLocaleDateString(undefined, { month: 'short', year: '2-digit' }),
-                        start: localDateKey(firstDay),
-                        end: localDateKey(lastDay)
-                    });
-                }
-            } else {
-                const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-                chartBins = Array.from({ length: Math.ceil(daysInMonth / 7) }, (_, index) => {
-                    const firstDay = index * 7 + 1;
-                    const lastDay = Math.min(firstDay + 6, daysInMonth);
-                    return {
-                        label: `${firstDay}-${lastDay}`,
-                        start: localDateKey(new Date(now.getFullYear(), now.getMonth(), firstDay)),
-                        end: localDateKey(new Date(now.getFullYear(), now.getMonth(), lastDay))
-                    };
-                });
-            }
-            const chartValues = chartBins.map(bin => bin.active === false ? null : periodTransactions.reduce((sum, transaction) => {
-                const date = String(transaction.date || '').slice(0, 10);
-                return date >= bin.start && date <= bin.end && isSpendKind(transaction.type)
-                    ? sum + (parseFloat(transaction.amount) || 0)
-                    : sum;
-            }, 0));
-            const chartMax = Math.max(...chartValues.filter(value => value !== null), 1);
-            const chartBaseline = 118;
-            const chartPoints = chartValues.map((value, index) => {
-                const x = chartValues.length === 1 ? chartWidth / 2 : index * (chartWidth / (chartValues.length - 1));
-                const y = chartBaseline - ((value || 0) / chartMax) * 90;
-                return { x, y, active: value !== null };
+            const budgetMonth = activePeriodOption ? activePeriodOption.key : currentMonth;
+            const monthlyBudget = financialOverviewMode === 'budget' ? ddNum(monthlyBudgets[budgetMonth]) : 0;
+            const budgetSpent = financialOverviewMode === 'budget'
+                ? periodTransactions.reduce((sum, transaction) =>
+                    txKind(transaction.type) === 'Purchase' ? sum + (parseFloat(transaction.amount) || 0) : sum, 0)
+                : 0;
+            const budgetRemaining = monthlyBudget - budgetSpent;
+            const budgetIsOver = budgetRemaining < 0;
+            const budgetProgress = monthlyBudget > 0 ? Math.min(100, budgetSpent / monthlyBudget * 100) : 0;
+            const budgetStatus = monthlyBudget <= 0 ? 'Not set' : budgetIsOver ? 'Over budget' : 'On track';
+            const budgetStatusClass = monthlyBudget <= 0 ? 'is-unset' : budgetIsOver ? 'is-over' : 'is-on-track';
+            const budgetSummaryMarkup = financialOverviewMode === 'budget' ? `
+                <section class="statistics-budget-summary" aria-label="Monthly budget status">
+                    <div class="statistics-budget-heading">
+                        <div>
+                            <span>Monthly budget</span>
+                            <strong>${escapeHtml(monthLabel(budgetMonth))}</strong>
+                        </div>
+                        <span class="statistics-budget-status ${budgetStatusClass}">${budgetStatus}</span>
+                    </div>
+                    <div class="statistics-budget-metrics">
+                        <div><span>Budget</span><strong>${getCurrencyCode()} ${formatAED(monthlyBudget)}</strong></div>
+                        <div><span>Spent</span><strong>${getCurrencyCode()} ${formatAED(budgetSpent)}</strong></div>
+                        <div><span>${monthlyBudget > 0 ? budgetIsOver ? 'Over by' : 'Remaining' : 'Status'}</span><strong>${monthlyBudget > 0 ? `${getCurrencyCode()} ${formatAED(Math.abs(budgetRemaining))}` : 'Not set'}</strong></div>
+                    </div>
+                    <div class="statistics-budget-progress" role="progressbar" aria-label="Monthly budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${budgetProgress.toFixed(0)}">
+                        <span class="${budgetIsOver ? 'is-over' : ''}" style="width:${budgetProgress.toFixed(1)}%"></span>
+                    </div>
+                    ${monthlyBudget > 0
+                        ? `<p class="statistics-budget-caption">${(budgetSpent / monthlyBudget * 100).toFixed(0)}% of monthly budget used</p>`
+                        : `<div class="statistics-budget-empty"><p>Set a monthly budget to track your spending.</p><button type="button" onclick="ddBudget()">Set budget</button></div>`}
+                </section>` : '';
+            const breakdownType = financialOverviewMode === 'budget' ? 'expense' : financialBreakdownType;
+            const breakdownTypeLabel = breakdownType === 'income' ? 'Income' : 'Expense';
+            const breakdownTotal = breakdownTotals[breakdownType];
+            const breakdownColors = ['#f56c63', '#ff984e', '#ffc846', '#f4df2e', '#8ccf4d', '#49c6c0', '#64b8e4', '#9568d8'];
+            const allPieEntries = Object.entries(breakdownCategories[breakdownType])
+                .filter(([, amount]) => amount > 0)
+                .sort((a, b) => b[1] - a[1]);
+            const pieEntries = allPieEntries.length > 8
+                ? [...allPieEntries.slice(0, 7), ['Other', allPieEntries.slice(7).reduce((sum, [, amount]) => sum + amount, 0)]]
+                : allPieEntries;
+            const pieCenterX = 180;
+            const pieCenterY = 145;
+            const pieRadius = 76;
+            let pieStartAngle = -Math.PI / 2;
+            const pieSegments = pieEntries.map(([name, amount], index) => {
+                const sweepAngle = breakdownTotal > 0 ? amount / breakdownTotal * Math.PI * 2 : 0;
+                const segment = {
+                    name,
+                    amount,
+                    color: breakdownColors[index % breakdownColors.length],
+                    startAngle: pieStartAngle,
+                    endAngle: pieStartAngle + sweepAngle,
+                    middleAngle: pieStartAngle + sweepAngle / 2,
+                    percentage: breakdownTotal > 0 ? amount / breakdownTotal * 100 : 0
+                };
+                pieStartAngle += sweepAngle;
+                return segment;
             });
-            const plottedPoints = chartPoints;
-            const chartPath = plottedPoints.reduce((path, point, index, points) => {
-                if (index === 0) return `M ${point.x},${point.y}`;
-                const previous = points[index - 1];
-                const middleX = (previous.x + point.x) / 2;
-                return `${path} C ${middleX},${previous.y} ${middleX},${point.y} ${point.x},${point.y}`;
-            }, '');
-            const chartAreaPath = chartPath && plottedPoints.length
-                ? `${chartPath} L ${plottedPoints[plottedPoints.length - 1].x},${chartBaseline} L ${plottedPoints[0].x},${chartBaseline} Z`
-                : '';
-            const chartTooltipLabels = chartBins.map(bin => {
-                if (financialPeriod === 'week') {
-                    return new Date(`${bin.start}T00:00:00`).toLocaleDateString(undefined, {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric'
-                    });
+            const pieSlicesMarkup = pieSegments.map(segment => {
+                const title = `${segment.name}: ${getCurrencyCode()} ${formatAED(segment.amount)} (${segment.percentage.toFixed(1)}%)`;
+                if (pieSegments.length === 1) {
+                    return `<g><title>${escapeHtml(title)}</title><circle cx="${pieCenterX}" cy="${pieCenterY}" r="${pieRadius}" fill="${segment.color}"></circle></g>`;
                 }
-                if (financialPeriod === 'month') {
-                    const start = new Date(`${bin.start}T00:00:00`);
-                    const end = new Date(`${bin.end}T00:00:00`);
-                    if (bin.start === bin.end) {
-                        return start.toLocaleDateString(undefined, {
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric'
-                        });
+                const startX = pieCenterX + Math.cos(segment.startAngle) * pieRadius;
+                const startY = pieCenterY + Math.sin(segment.startAngle) * pieRadius;
+                const endX = pieCenterX + Math.cos(segment.endAngle) * pieRadius;
+                const endY = pieCenterY + Math.sin(segment.endAngle) * pieRadius;
+                const largeArc = segment.endAngle - segment.startAngle > Math.PI ? 1 : 0;
+                const path = `M ${pieCenterX} ${pieCenterY} L ${startX} ${startY} A ${pieRadius} ${pieRadius} 0 ${largeArc} 1 ${endX} ${endY} Z`;
+                return `<g><title>${escapeHtml(title)}</title><path d="${path}" fill="${segment.color}"></path></g>`;
+            }).join('');
+            const pieLabels = pieSegments.map(segment => {
+                const side = Math.cos(segment.middleAngle) >= 0 ? 'right' : 'left';
+                return {
+                    ...segment,
+                    side,
+                    anchorX: pieCenterX + Math.cos(segment.middleAngle) * (pieRadius + 8),
+                    anchorY: pieCenterY + Math.sin(segment.middleAngle) * (pieRadius + 8)
+                };
+            });
+            const positionPieLabels = sideLabels => {
+                sideLabels.sort((a, b) => a.anchorY - b.anchorY);
+                const minY = 19;
+                const maxY = 267;
+                const gap = 33;
+                sideLabels.forEach(label => {
+                    label.labelY = Math.max(minY, Math.min(maxY, label.anchorY));
+                });
+                for (let index = 1; index < sideLabels.length; index++) {
+                    sideLabels[index].labelY = Math.max(sideLabels[index].labelY, sideLabels[index - 1].labelY + gap);
+                }
+                if (sideLabels.length && sideLabels[sideLabels.length - 1].labelY > maxY) {
+                    sideLabels[sideLabels.length - 1].labelY = maxY;
+                    for (let index = sideLabels.length - 2; index >= 0; index--) {
+                        sideLabels[index].labelY = Math.min(sideLabels[index].labelY, sideLabels[index + 1].labelY - gap);
                     }
-                    return `${start.toLocaleDateString(undefined, { month: 'short' })} ${start.getDate()}-${end.getDate()}, ${start.getFullYear()}`;
                 }
-                if (financialPeriod === 'ytd') {
-                    return new Date(`${bin.start}T00:00:00`).toLocaleDateString(undefined, {
-                        month: 'long',
-                        year: 'numeric'
-                    });
+                if (sideLabels.length && sideLabels[0].labelY < minY) {
+                    const offset = minY - sideLabels[0].labelY;
+                    sideLabels.forEach(label => { label.labelY += offset; });
                 }
-                return bin.label;
-            });
-            const initialChartIndex = chartValues.reduce((selectedIndex, value, index) =>
-                value !== null && value > 0 &&
-                (selectedIndex < 0 || value > chartValues[selectedIndex])
-                    ? index
-                    : selectedIndex, -1);
-            const initialChartSummary = initialChartIndex >= 0
-                ? `${chartTooltipLabels[initialChartIndex]} · AED ${formatAED(chartValues[initialChartIndex])}`
-                : `No spending for this period · AED ${formatAED(0)}`;
-            const lastActiveChartIndex = chartPoints.reduce((lastIndex, point, index) => point.active ? index : lastIndex, -1);
-            const selectedChartIndex = initialChartIndex >= 0 ? initialChartIndex : lastActiveChartIndex;
-            const chartLabelIndexes = new Set();
-            if (financialPeriod === 'week') {
-                chartBins.forEach((_, index) => chartLabelIndexes.add(index));
-            } else if (financialPeriod === 'month') {
-                chartBins.forEach((bin, index) => {
-                    if (bin.label) chartLabelIndexes.add(index);
-                });
-            } else {
-                const tickCount = Math.min(7, chartBins.length);
-                for (let tick = 0; tick < tickCount; tick++) {
-                    chartLabelIndexes.add(tickCount === 1
-                        ? Math.floor((chartBins.length - 1) / 2)
-                        : Math.round(tick * (chartBins.length - 1) / (tickCount - 1)));
-                }
-            }
-            const chartInteractivePathHtml = chartPath
-                ? `<path class="statistics-chart-hit-line" d="${chartPath}" aria-hidden="true"></path>`
-                : '';
-            const chartHitPointsHtml = chartPoints.map((point, index) => {
-                if (!point.active) return '';
-                const amountLabel = `AED ${formatAED(chartValues[index])}`;
-                const ariaLabel = `${chartTooltipLabels[index]}, ${amountLabel}`;
-                const hitRadius = financialPeriod === 'month' || financialPeriod === 'all' ? 3 : 11;
-                return `<circle class="statistics-chart-hit-point" data-chart-index="${index}" cx="${point.x}" cy="${point.y}" r="${hitRadius}" tabindex="0" role="button" aria-label="${escapeHtml(ariaLabel)}"></circle>`;
+            };
+            const leftPieLabels = pieLabels.filter(label => label.side === 'left');
+            const rightPieLabels = pieLabels.filter(label => label.side === 'right');
+            positionPieLabels(leftPieLabels);
+            positionPieLabels(rightPieLabels);
+            const categoryIcon = name => {
+                const normalized = name.toLowerCase();
+                if (/dining|food|grocery|restaurant/.test(normalized)) return '🍽️';
+                if (/travel|transport/.test(normalized)) return '🚌';
+                if (/fuel|gas/.test(normalized)) return '⛽';
+                if (/shopping|online/.test(normalized)) return '📦';
+                if (/government|govt/.test(normalized)) return '🏛️';
+                if (/payment|debt|repaid/.test(normalized)) return '💳';
+                if (/cashback|reward/.test(normalized)) return '💰';
+                if (/transfer/.test(normalized)) return '↔️';
+                return '📌';
+            };
+            const breakdownDetailsMarkup = allPieEntries.length ? `
+                <ol class="statistics-breakdown-details" aria-label="Category breakdown">
+                    ${allPieEntries.map(([name, amount], index) => {
+                        const percentage = amount / breakdownTotal * 100;
+                        const percentageLabel = percentage < 1 ? `${percentage.toFixed(1)}%` : `${Math.round(percentage)}%`;
+                        const colorIndex = allPieEntries.length > 8 ? Math.min(index, 7) : index;
+                        return `<li class="statistics-breakdown-detail">
+                            <span class="statistics-breakdown-detail-percent" style="background-color:${breakdownColors[colorIndex]}">${percentageLabel}</span>
+                            <span class="statistics-breakdown-detail-icon" aria-hidden="true">${categoryIcon(name)}</span>
+                            <span class="statistics-breakdown-detail-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
+                            <strong class="statistics-breakdown-detail-amount">${getCurrencyCode()} ${formatAED(amount)}</strong>
+                        </li>`;
+                    }).join('')}
+                </ol>` : '';
+            const pieLabelMarkup = pieLabels.map(label => {
+                const lineX = label.side === 'left' ? 100 : 260;
+                const textX = label.side === 'left' ? 94 : 266;
+                const textAnchor = label.side === 'left' ? 'end' : 'start';
+                const shortName = Array.from(label.name);
+                const displayName = shortName.length > 12 ? `${shortName.slice(0, 11).join('')}…` : label.name;
+                const labelText = `${categoryIcon(label.name)} ${displayName}`;
+                const connector = `M ${pieCenterX + Math.cos(label.middleAngle) * pieRadius} ${pieCenterY + Math.sin(label.middleAngle) * pieRadius} L ${label.anchorX} ${label.anchorY} L ${lineX} ${label.labelY}`;
+                return `<g>
+                    <path class="statistics-breakdown-connector" d="${connector}" stroke="${label.color}"></path>
+                    <text class="statistics-breakdown-category" x="${textX}" y="${label.labelY - 2}" text-anchor="${textAnchor}">${escapeHtml(labelText)}</text>
+                    <text class="statistics-breakdown-percent" x="${textX}" y="${label.labelY + 12}" text-anchor="${textAnchor}">${label.percentage.toFixed(1)}%</text>
+                </g>`;
             }).join('');
-            const chartLabelsHtml = chartBins.map((bin, index) => {
-                if (!chartLabelIndexes.has(index)) return '';
-                const x = chartBins.length === 1 ? chartWidth / 2 : index * (chartWidth / (chartBins.length - 1));
-                const textAnchor = chartBins.length > 1 && index === 0
-                    ? 'start'
-                    : chartBins.length > 1 && index === chartBins.length - 1
-                        ? 'end'
-                        : 'middle';
-                const selectedClass = financialPeriod === 'week' && index === selectedChartIndex ? ' is-selected' : '';
-                return `<text class="statistics-chart-label${selectedClass}" data-chart-index="${index}" x="${x}" y="149" text-anchor="${textAnchor}">${escapeHtml(bin.label)}</text>`;
-            }).join('');
-            const singlePointHtml = plottedPoints.length === 1
-                ? `<circle cx="${plottedPoints[0].x}" cy="${plottedPoints[0].y}" r="3" class="statistics-chart-point"></circle>`
-                : '';
-            const topTransactions = periodTransactions
-                .filter(t => isSpendKind(t.type))
-                .sort((a, b) => (parseFloat(b.amount) || 0) - (parseFloat(a.amount) || 0))
-                .slice(0, 5);
-            const topHtml = topTransactions.length ? topTransactions.map((transaction, index) => {
-                const amount = parseFloat(transaction.amount) || 0;
-                const date = overviewDate(transaction.date);
-                const title = transaction.desc || transaction.category || transaction.cardName || 'Transaction';
-                return `<article class="stats-spending-row">
-                    <span class="stats-spending-icon ${index === 0 ? 'primary' : ''}" aria-hidden="true">${escapeHtml((transaction.cardName || title).charAt(0).toUpperCase())}</span>
-                    <span class="stats-spending-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(date)}</small></span>
-                    <strong class="stats-spending-amount">-${formatAED(amount)}</strong>
-                </article>`;
-            }).join('') : '<p class="stats-empty">No spending transactions for this period.</p>';
+            const breakdownChartMarkup = breakdownTotal > 0 ? `
+                <svg viewBox="0 0 360 290" role="img" aria-label="${breakdownTypeLabel} categories totaling ${getCurrencyCode()} ${formatAED(breakdownTotal)}">
+                    ${pieSlicesMarkup}
+                    ${pieLabelMarkup}
+                </svg>` : `<p class="statistics-breakdown-empty">No ${breakdownTypeLabel.toLowerCase()} transactions for this period.</p>`;
             const periodKind = financialPeriod === 'ytd' ? 'year' : financialPeriod;
             const selectedOptionIndex = activePeriodOption ? activeOptions.findIndex(option => option.key === activePeriodOption.key) : -1;
             const formatShortMonthYear = key => {
@@ -7839,6 +7993,22 @@
                 return `${new Date(year, month - 1, 1).toLocaleDateString(undefined, { month: 'short' })} '${String(year).slice(-2)}`;
             };
             const allRangeLabel = `${formatShortMonthYear(allRangeStart)} - ${formatShortMonthYear(allRangeEnd)}`;
+            const breakdownSwitchMarkup = financialOverviewMode === 'status' ? `
+                <div class="statistics-breakdown-switch" role="group" aria-label="Show income or expense categories">
+                    <button type="button" class="${financialBreakdownType === 'income' ? 'active' : ''}" aria-pressed="${financialBreakdownType === 'income'}" onclick="setFinancialBreakdownType('income')">
+                        <span>Income</span><strong>${getCurrencyCode()} ${formatAED(breakdownTotals.income)}</strong>
+                    </button>
+                    <button type="button" class="${financialBreakdownType === 'expense' ? 'active' : ''}" aria-pressed="${financialBreakdownType === 'expense'}" onclick="setFinancialBreakdownType('expense')">
+                        <span>Expense</span><strong>${getCurrencyCode()} ${formatAED(breakdownTotals.expense)}</strong>
+                    </button>
+                </div>` : '';
+            const periodSegmentsMarkup = financialOverviewMode === 'status' ? `
+                <div class="statistics-segments" aria-label="Analytics period">
+                    <button type="button" onclick="setFinancialPeriod('week')" class="${financialPeriod === 'week' ? 'active' : ''}" aria-pressed="${financialPeriod === 'week'}">Week</button>
+                    <button type="button" onclick="setFinancialPeriod('month')" class="${financialPeriod === 'month' ? 'active' : ''}" aria-pressed="${financialPeriod === 'month'}">Month</button>
+                    <button type="button" onclick="setFinancialPeriod('ytd')" class="${financialPeriod === 'ytd' ? 'active' : ''}" aria-pressed="${financialPeriod === 'ytd'}">Year</button>
+                    <button type="button" onclick="setFinancialPeriod('all')" class="${financialPeriod === 'all' ? 'active' : ''}" aria-pressed="${financialPeriod === 'all'}">All</button>
+                </div>` : '';
             const periodNavigationHtml = financialPeriod === 'all' ? `
                 <div class="statistics-period-navigation" role="group" aria-label="Available date range">
                     <button type="button" class="statistics-period-arrow" aria-label="Previous date range" disabled>
@@ -7874,159 +8044,26 @@
                                     </button>
                                     <h2 id="statistics-title" class="saved-cards-title">Overview</h2>
                                 </div>
-                            </div>
-                            <p class="statistics-hero-summary sr-only" aria-live="polite">${escapeHtml(initialChartSummary)}</p>
-                            <div class="statistics-chart" aria-live="polite">
-                                <svg viewBox="0 0 ${chartWidth} 150" preserveAspectRatio="none" aria-label="Interactive spending trend">
-                                    <defs>
-                                        <linearGradient id="statistics-trend-fill" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="0%" stop-color="#fff" stop-opacity=".24"></stop>
-                                            <stop offset="100%" stop-color="#fff" stop-opacity="0"></stop>
-                                        </linearGradient>
-                                    </defs>
-                                    <path class="statistics-chart-area" d="${chartAreaPath}"></path>
-                                    <path class="statistics-chart-line" d="${chartPath}"></path>
-                                    ${chartLabelsHtml}
-                                    ${chartInteractivePathHtml}
-                                    ${chartHitPointsHtml}
-                                    ${singlePointHtml}
-                                    <g class="statistics-chart-tooltip" role="tooltip" aria-live="polite" visibility="hidden" pointer-events="none">
-                                        <rect x="-36" y="0" width="72" height="32" rx="6"></rect>
-                                        <text class="statistics-chart-tooltip-label" x="0" y="12" text-anchor="middle"></text>
-                                        <text class="statistics-chart-tooltip-amount" x="0" y="25" text-anchor="middle"></text>
-                                    </g>
-                                </svg>
+                                <div class="statistics-view-picker">
+                                    <select id="statistics-overview-mode" aria-label="Overview view" onchange="setFinancialOverviewMode(this.value)">
+                                        <option value="budget" ${financialOverviewMode === 'budget' ? 'selected' : ''}>Budget</option>
+                                        <option value="status" ${financialOverviewMode === 'status' ? 'selected' : ''}>Status</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
                     </div>
                     <section class="statistics-card">
-                        <div class="statistics-summary">
-                            <span>Total spending</span>
-                            <strong>AED ${formatValue(gross)}</strong>
-                        </div>
+                        ${breakdownSwitchMarkup}
                         ${periodNavigationHtml}
-                        <div class="statistics-segments" aria-label="Analytics period">
-                            <button type="button" onclick="setFinancialPeriod('week')" class="${financialPeriod === 'week' ? 'active' : ''}" aria-pressed="${financialPeriod === 'week'}">Week</button>
-                            <button type="button" onclick="setFinancialPeriod('month')" class="${financialPeriod === 'month' ? 'active' : ''}" aria-pressed="${financialPeriod === 'month'}">Month</button>
-                            <button type="button" onclick="setFinancialPeriod('ytd')" class="${financialPeriod === 'ytd' ? 'active' : ''}" aria-pressed="${financialPeriod === 'ytd'}">Year</button>
-                            <button type="button" onclick="setFinancialPeriod('all')" class="${financialPeriod === 'all' ? 'active' : ''}" aria-pressed="${financialPeriod === 'all'}">All</button>
-                        </div>
-                        <div class="statistics-spending">
-                            <h4>Top Spending</h4>
-                            ${topHtml}
+                        ${periodSegmentsMarkup}
+                        ${budgetSummaryMarkup}
+                        <div class="statistics-category-breakdown">
+                            <div class="statistics-breakdown-chart" aria-live="polite">${breakdownChartMarkup}</div>
+                            ${breakdownDetailsMarkup}
                         </div>
                     </section>
                 </section>`;
-
-            const chartContainer = report.querySelector('.statistics-chart');
-            const chartSvg = chartContainer && chartContainer.querySelector('svg');
-            const tooltip = chartSvg && chartSvg.querySelector('.statistics-chart-tooltip');
-            if (financialChartResizeObserver) financialChartResizeObserver.disconnect();
-            if (chartContainer && typeof ResizeObserver !== 'undefined') {
-                financialChartResizeObserver = new ResizeObserver(entries => {
-                    const width = entries.length ? Math.round(entries[0].contentRect.width) : 0;
-                    if (!width || width === chartWidth) return;
-                    financialChartResizeObserver.disconnect();
-                    renderFinancialPerformance(monthlyData, categoryMap, totalSpend);
-                });
-                financialChartResizeObserver.observe(chartContainer);
-            }
-            if (chartContainer && chartSvg && tooltip) {
-                let tooltipPinned = false;
-                const tooltipMeasureContext = document.createElement('canvas').getContext('2d');
-                const heroSummary = report.querySelector('.statistics-hero-summary');
-                const measureTooltipText = element => {
-                    const svgWidth = element.getComputedTextLength();
-                    if (svgWidth > 0) return svgWidth;
-                    if (!tooltipMeasureContext) throw new Error('Canvas text measurement is unavailable.');
-                    tooltipMeasureContext.font = getComputedStyle(element).font;
-                    return tooltipMeasureContext.measureText(element.textContent).width;
-                };
-                const hideChartTooltip = () => tooltip.setAttribute('visibility', 'hidden');
-                const selectChartPoint = index => {
-                    const point = chartPoints[index];
-                    if (!point || !point.active) return;
-                    heroSummary.textContent = `${chartTooltipLabels[index]} · AED ${formatAED(chartValues[index])}`;
-                    if (financialPeriod === 'week') {
-                        chartSvg.querySelectorAll('.statistics-chart-label').forEach(label => {
-                            label.classList.toggle('is-selected', Number(label.dataset.chartIndex) === index);
-                        });
-                    }
-                };
-                const showChartTooltip = index => {
-                    const point = chartPoints[index];
-                    if (!point || !point.active) return;
-                    selectChartPoint(index);
-                    const label = tooltip.querySelector('.statistics-chart-tooltip-label');
-                    const amount = tooltip.querySelector('.statistics-chart-tooltip-amount');
-                    const background = tooltip.querySelector('rect');
-                    label.textContent = chartTooltipLabels[index];
-                    amount.textContent = `AED ${formatAED(chartValues[index])}`;
-                    const width = Math.ceil(Math.max(measureTooltipText(label), measureTooltipText(amount)) + 14);
-                    background.setAttribute('x', String(-width / 2));
-                    background.setAttribute('width', String(width));
-                    const centerX = Math.max(width / 2 + 2, Math.min(chartWidth - 2 - width / 2, point.x));
-                    tooltip.setAttribute('transform', `translate(${centerX} ${Math.max(2, point.y - 42)})`);
-                    tooltip.setAttribute('visibility', 'visible');
-                };
-                const nearestChartPoint = event => {
-                    const matrix = chartSvg.getScreenCTM();
-                    if (!matrix) return -1;
-                    const cursor = chartSvg.createSVGPoint();
-                    cursor.x = event.clientX;
-                    cursor.y = event.clientY;
-                    const localCursor = cursor.matrixTransform(matrix.inverse());
-                    let nearestIndex = -1;
-                    let nearestDistance = Infinity;
-                    chartPoints.forEach((point, index) => {
-                        if (!point.active) return;
-                        const distance = Math.abs(point.x - localCursor.x);
-                        if (distance < nearestDistance) {
-                            nearestIndex = index;
-                            nearestDistance = distance;
-                        }
-                    });
-                    return nearestIndex;
-                };
-                chartSvg.querySelectorAll('.statistics-chart-hit-point').forEach(hitPoint => {
-                    const index = Number(hitPoint.getAttribute('data-chart-index'));
-                    hitPoint.addEventListener('pointerenter', () => showChartTooltip(index));
-                    hitPoint.addEventListener('focus', () => showChartTooltip(index));
-                    hitPoint.addEventListener('click', event => {
-                        showChartTooltip(index);
-                        tooltipPinned = true;
-                        event.stopPropagation();
-                    });
-                    hitPoint.addEventListener('keydown', event => {
-                        if (event.key === 'Escape') {
-                            tooltipPinned = false;
-                            hideChartTooltip();
-                        } else if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault();
-                            showChartTooltip(index);
-                            tooltipPinned = true;
-                        }
-                    });
-                });
-                const hitLine = chartSvg.querySelector('.statistics-chart-hit-line');
-                if (hitLine) {
-                    hitLine.addEventListener('pointermove', event => showChartTooltip(nearestChartPoint(event)));
-                    hitLine.addEventListener('click', event => {
-                        showChartTooltip(nearestChartPoint(event));
-                        tooltipPinned = true;
-                        event.stopPropagation();
-                    });
-                }
-                chartSvg.addEventListener('pointerleave', () => {
-                    if (!tooltipPinned) hideChartTooltip();
-                });
-                chartContainer.addEventListener('click', event => {
-                    if (!event.target.closest('.statistics-chart-hit-point, .statistics-chart-hit-line')) {
-                        tooltipPinned = false;
-                        hideChartTooltip();
-                    }
-                });
-            }
         }
 
         function renderMonthlyChart(monthlyData) {
@@ -8068,7 +8105,7 @@
                         tooltip: { mode: 'index', intersect: false }
                     },
                     scales: {
-                        y: { beginAtZero: true, position: 'left', title: { display: true, text: 'AED' } },
+                        y: { beginAtZero: true, position: 'left', title: { display: true, text: getCurrencyCode() } },
                         y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Effective Rate (%)' } },
                         x: { grid: { display: false } }
                     }
@@ -8095,9 +8132,9 @@
             if (pending > 0) {
                 const timing = [...pendingByDate.entries()]
                     .sort(([a], [b]) => a.localeCompare(b))
-                    .map(([date, amount]) => `AED ${formatAED(amount)} on ${formatCashbackCreditDate(date)}`)
+                    .map(([date, amount]) => `${getCurrencyCode()} ${formatAED(amount)} on ${formatCashbackCreditDate(date)}`)
                     .join('; ');
-                noteEl.textContent = `Remaining Pay excludes AED ${formatAED(pending)} of pending cashback — ${timing}.`;
+                noteEl.textContent = `Remaining Pay excludes ${getCurrencyCode()} ${formatAED(pending)} of pending cashback — ${timing}.`;
                 noteEl.classList.remove('hidden');
             } else {
                 noteEl.textContent = '';

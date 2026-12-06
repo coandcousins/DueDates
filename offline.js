@@ -2,7 +2,7 @@
    Must load BEFORE app.js (app.js passes DDO.ddFetch to the Supabase client). */
 // ===== OFFLINE SUPPORT =====
 // Reads: every successful Supabase GET is cached in IndexedDB and served back when offline.
-// Writes (cards, transactions, rules, recon, shared options): when offline they are queued
+// Writes (cards, transactions, rules, recon, budgets, shared options): when offline they are queued
 // in an outbox, shown immediately in the app, and replayed automatically when back online.
 /* Session-expiry shim. supabase-js tries to refresh an expired token on every call and, with no internet,
    keeps retrying for ~30s each time (the app then hangs on "Loading your data..."). While offline we push the
@@ -37,8 +37,8 @@ setTimeout(() => {
 }, 15000);
 
 const DDO = (() => {
-    const QUEUE_RE = /\/rest\/v1\/(cards|transactions|card_rules|cashback_recon|shared_options)(\?|$)/;
-    const MERGE_TABLES = ['cards', 'transactions'];
+    const QUEUE_RE = /\/rest\/v1\/(cards|transactions|card_rules|cashback_recon|budgets|shared_options)(\?|$)/;
+    const MERGE_TABLES = ['cards', 'transactions', 'budgets'];
     const RESERVED = ['select', 'on_conflict', 'columns', 'order', 'limit', 'offset'];
     let dbp = null, flushing = false, sessionRefresh = null;
     const open = () => dbp || (dbp = new Promise((res, rej) => {
@@ -95,6 +95,7 @@ const DDO = (() => {
     function applyOutbox(rows, table, items, req) {
         const range = req && req.headers.get('range');
         const canAppend = !range || /^0-/.test(range);
+        const requestParams = req ? [...new URL(req.url).searchParams] : [];
         for (const it of items) {
             if (tableOf(it.url) !== table) continue;
             const params = [...new URL(it.url).searchParams];
@@ -102,7 +103,11 @@ const DDO = (() => {
             if (it.method === 'POST' || it.method === 'PUT') {
                 for (const row of (Array.isArray(body) ? body : [body])) {
                     if (!row) continue;
-                    const i = rows.findIndex(r => String(r.id) === String(row.id));
+                    if (table === 'budgets' && !matches(row, requestParams)) continue;
+                    const rowKey = table === 'budgets'
+                        ? r => `${r.user_id}|${r.month}|${r.category}`
+                        : r => String(r.id);
+                    const i = rows.findIndex(r => rowKey(r) === rowKey(row));
                     if (i >= 0) rows[i] = { ...rows[i], ...row };
                     else if (canAppend) rows.push(row);
                 }

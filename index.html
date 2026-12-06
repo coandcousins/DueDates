@@ -101,7 +101,7 @@
                     <p class="eyebrow">Rewards MTD</p>
                     <p id="mtd-return" class="mono text-[10px] text-indigo-300 font-semibold">+0.00% RET</p>
                 </div>
-                <p class="mono text-xl font-bold text-white mt-1.5"><span class="text-xs font-medium text-slate-500 mr-1">AED</span><span id="mtd-cashback">0.00</span></p>
+                <p class="mono text-xl font-bold text-white mt-1.5"><span class="text-xs font-medium text-slate-500 mr-1" data-currency-code>AED</span><span id="mtd-cashback">0.00</span></p>
                 <div class="mt-2.5 h-1.5 rounded-full bg-white/10 overflow-hidden"><div id="mtd-bar" class="h-full rounded-full bg-indigo-400 transition-all duration-500" style="width:0%"></div></div>
             </div>
             <div class="p-5 rounded-xl border border-[#1d2230] bg-[#0f121a]">
@@ -109,7 +109,7 @@
                     <p class="eyebrow">Rewards YTD</p>
                     <p id="ytd-return" class="mono text-[10px] text-emerald-400 font-semibold">+0.00% RET</p>
                 </div>
-                <p class="mono text-xl font-bold text-white mt-1.5"><span class="text-xs font-medium text-slate-500 mr-1">AED</span><span id="ytd-cashback">0.00</span></p>
+                <p class="mono text-xl font-bold text-white mt-1.5"><span class="text-xs font-medium text-slate-500 mr-1" data-currency-code>AED</span><span id="ytd-cashback">0.00</span></p>
                 <div class="mt-2.5 h-1.5 rounded-full bg-white/10 overflow-hidden"><div id="ytd-bar" class="h-full rounded-full bg-emerald-400 transition-all duration-500" style="width:0%"></div></div>
             </div>
         </div>
@@ -157,8 +157,8 @@
                 </div>
                 <div class="col-start-2 row-start-1 relative flex items-center justify-end gap-2 sm:gap-3 lg:col-start-3">
                     <div class="hidden lg:flex items-stretch gap-3 xl:gap-6 rounded-xl border border-[#1d2230] bg-[#0f121a] px-3 xl:px-4 py-1.5">
-                        <div><p class="eyebrow">Outstanding</p><p class="mono text-xs font-semibold text-indigo-300 mt-0.5">AED <span id="pill-outstanding">0.00</span></p></div>
-                        <div><p class="eyebrow">Pending Cashback</p><p class="mono text-xs font-semibold text-emerald-400 mt-0.5">AED <span id="pill-pending">0.00</span></p></div>
+                        <div><p class="eyebrow">Outstanding</p><p class="mono text-xs font-semibold text-indigo-300 mt-0.5"><span data-currency-code>AED</span> <span id="pill-outstanding">0.00</span></p></div>
+                        <div><p class="eyebrow">Pending Cashback</p><p class="mono text-xs font-semibold text-emerald-400 mt-0.5"><span data-currency-code>AED</span> <span id="pill-pending">0.00</span></p></div>
                     </div>
                     <div class="hidden lg:flex shrink-0 flex-col gap-1">
                         <button id="privacy-mode-toggle" type="button" role="switch" aria-checked="false" aria-label="Privacy Mode" title="Toggle Privacy Mode" onclick="togglePrivacy()" class="flex items-center justify-between gap-2 rounded-xl border border-[#1d2230] bg-[#0f121a] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/5">
@@ -432,7 +432,7 @@
                                 </div>
                                 <div class="overview-balance">
                                     <p>Balance</p>
-                                    <p class="overview-balance-value"><span>AED</span><span id="overview-outstanding" class="mono">0.00</span></p>
+                                    <p class="overview-balance-value"><span data-currency-code>AED</span><span id="overview-outstanding" class="mono">0.00</span></p>
                                 </div>
                                 <div class="overview-actions" aria-label="Quick actions">
                                     <button type="button" onclick="openTxModal()">
@@ -456,14 +456,14 @@
                                                     <span class="overview-network-mark" aria-hidden="true"><i></i><i></i></span>
                                                 </div>
                                                 <p class="overview-card-label">Outstanding Balance</p>
-                                                <p class="overview-card-total"><span>AED</span><span id="overview-credit-outstanding" class="mono">0.00</span></p>
+                                                <p class="overview-card-total"><span data-currency-code>AED</span><span id="overview-credit-outstanding" class="mono">0.00</span></p>
                                                 <div class="overview-wallet-utilization">
                                                     <div id="overview-utilization-track" class="overview-utilization-track" role="progressbar" aria-label="Credit utilization" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                                                         <span id="overview-utilization-bar"></span>
                                                     </div>
                                                 </div>
                                                 <div class="overview-card-footer">
-                                                    <span><small>Total Credit limit</small><strong class="mono">AED <span id="overview-credit-limit">0.00</span></strong></span>
+                                                    <span><small>Total Credit limit</small><strong class="mono"><span data-currency-code>AED</span> <span id="overview-credit-limit">0.00</span></strong></span>
                                                     <span><small>Active credit cards</small><strong id="overview-account-count">0</strong></span>
                                                 </div>
                                             </section>
@@ -473,14 +473,14 @@
                                                     <span class="overview-network-mark" aria-hidden="true"><i></i><i></i></span>
                                                 </div>
                                                 <p class="overview-card-label">Current Available Amount</p>
-                                                <p class="overview-card-total"><span>AED</span><span id="overview-debit-available" class="mono">0.00</span></p>
+                                                <p class="overview-card-total"><span data-currency-code>AED</span><span id="overview-debit-available" class="mono">0.00</span></p>
                                                 <div class="overview-wallet-utilization">
                                                     <div id="overview-debit-spend-track" class="overview-utilization-track" role="progressbar" aria-label="Current month debit spend as share of available amount" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                                                         <span id="overview-debit-spend-bar"></span>
                                                     </div>
                                                 </div>
                                                 <div class="overview-card-footer">
-                                                    <span><small>Current Month Spend</small><strong class="mono">AED <span id="overview-debit-month-spend">0.00</span></strong></span>
+                                                    <span><small>Current Month Spend</small><strong class="mono"><span data-currency-code>AED</span> <span id="overview-debit-month-spend">0.00</span></strong></span>
                                                     <span><small>Active Debit Cards</small><strong id="overview-debit-account-count">0</strong></span>
                                                 </div>
                                             </section>
@@ -506,13 +506,13 @@
                                             <article class="overview-metric-card">
                                                 <span class="overview-metric-icon payment" aria-hidden="true">↗</span>
                                                 <p>Spending</p>
-                                                <strong class="mono">AED <span id="overview-month-payments">0.00</span></strong>
+                                                <strong class="mono"><span data-currency-code>AED</span> <span id="overview-month-payments">0.00</span></strong>
                                                 <small id="overview-credit-spend-caption">vs last month</small>
                                             </article>
                                             <article class="overview-metric-card">
                                                 <span class="overview-metric-icon income" aria-hidden="true">+</span>
                                                 <p>Cashback Earned</p>
-                                                <strong class="mono">AED <span id="overview-month-spend">0.00</span></strong>
+                                                <strong class="mono"><span data-currency-code>AED</span> <span id="overview-month-spend">0.00</span></strong>
                                                 <small id="overview-credit-cashback-caption">vs last month</small>
                                             </article>
                                         </div>
@@ -546,13 +546,13 @@
                                             <article class="overview-metric-card">
                                                 <span class="overview-metric-icon income" aria-hidden="true">+</span>
                                                 <p>Income</p>
-                                                <strong class="mono">AED <span id="overview-debit-month-income">0.00</span></strong>
+                                                <strong class="mono"><span data-currency-code>AED</span> <span id="overview-debit-month-income">0.00</span></strong>
                                                 <small id="overview-debit-income-caption">vs last month</small>
                                             </article>
                                             <article class="overview-metric-card">
                                                 <span class="overview-metric-icon payment" aria-hidden="true">↗</span>
                                                 <p>Expense</p>
-                                                <strong class="mono">AED <span id="overview-debit-month-expense">0.00</span></strong>
+                                                <strong class="mono"><span data-currency-code>AED</span> <span id="overview-debit-month-expense">0.00</span></strong>
                                                 <small id="overview-debit-expense-caption">vs last month</small>
                                             </article>
                                         </div>
@@ -595,25 +595,23 @@
                                                 </button>
                                                 <h2 id="statistics-title" class="saved-cards-title">Overview</h2>
                                             </div>
-                                        </div>
-                                        <p class="statistics-hero-summary sr-only" aria-live="polite">No spending for this period · AED 0.00</p>
-                                        <div class="statistics-chart" aria-live="polite">
-                                            <svg viewBox="0 0 320 150" preserveAspectRatio="none" role="img" aria-label="No spending data">
-                                                <text class="statistics-chart-label" x="0" y="149" text-anchor="start">Sun</text>
-                                                <text class="statistics-chart-label" x="53.333" y="149" text-anchor="middle">Mon</text>
-                                                <text class="statistics-chart-label" x="106.667" y="149" text-anchor="middle">Tue</text>
-                                                <text class="statistics-chart-label" x="160" y="149" text-anchor="middle">Wed</text>
-                                                <text class="statistics-chart-label" x="213.333" y="149" text-anchor="middle">Thu</text>
-                                                <text class="statistics-chart-label" x="266.667" y="149" text-anchor="middle">Fri</text>
-                                                <text class="statistics-chart-label is-selected" x="320" y="149" text-anchor="end">Sat</text>
-                                            </svg>
+                                            <div class="statistics-view-picker">
+                                                <select id="statistics-overview-mode" aria-label="Overview view" onchange="setFinancialOverviewMode(this.value)">
+                                                    <option value="budget">Budget</option>
+                                                    <option value="status" selected>Status</option>
+                                                </select>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
                                 <section class="statistics-card">
-                                    <div class="statistics-summary">
-                                        <span>Total spending</span>
-                                        <strong>AED 0.00</strong>
+                                    <div class="statistics-breakdown-switch" role="group" aria-label="Show income or expense categories">
+                                        <button type="button" aria-pressed="false" onclick="setFinancialBreakdownType('income')">
+                                            <span>Income</span><strong><span data-currency-code>AED</span> 0.00</strong>
+                                        </button>
+                                        <button type="button" class="active" aria-pressed="true" onclick="setFinancialBreakdownType('expense')">
+                                            <span>Expense</span><strong><span data-currency-code>AED</span> 0.00</strong>
+                                        </button>
                                     </div>
                                     <div class="statistics-segments" aria-label="Analytics period">
                                         <button type="button" class="active" aria-pressed="true" onclick="setFinancialPeriod('week')">Week</button>
@@ -621,9 +619,8 @@
                                         <button type="button" aria-pressed="false" onclick="setFinancialPeriod('ytd')">Year</button>
                                         <button type="button" aria-pressed="false" onclick="setFinancialPeriod('all')">All</button>
                                     </div>
-                                    <div class="statistics-spending">
-                                        <h4>Top Spending</h4>
-                                        <p class="stats-empty">Add transactions to see top spending.</p>
+                                    <div class="statistics-category-breakdown">
+                                        <p class="statistics-breakdown-empty">No expense transactions for this period.</p>
                                     </div>
                                 </section>
                             </section>
@@ -813,6 +810,24 @@
                         </div>
                         <section class="profile-options-section" aria-label="Settings and tools">
                             <div class="profile-options-grid">
+                                <label class="profile-currency-setting" for="currency-setting">
+                                    <span class="profile-currency-copy"><strong>Currency</strong><small>Display only; amounts are not converted.</small></span>
+                                    <select id="currency-setting" aria-label="Display currency" onchange="setCurrency(this.value)">
+                                        <option value="AED">AED — UAE Dirham</option>
+                                        <option value="USD">USD — US Dollar</option>
+                                        <option value="EUR">EUR — Euro</option>
+                                        <option value="GBP">GBP — British Pound</option>
+                                        <option value="INR">INR — Indian Rupee</option>
+                                        <option value="SAR">SAR — Saudi Riyal</option>
+                                        <option value="QAR">QAR — Qatari Riyal</option>
+                                        <option value="KWD">KWD — Kuwaiti Dinar</option>
+                                        <option value="BHD">BHD — Bahraini Dinar</option>
+                                        <option value="OMR">OMR — Omani Rial</option>
+                                        <option value="JPY">JPY — Japanese Yen</option>
+                                        <option value="CAD">CAD — Canadian Dollar</option>
+                                        <option value="AUD">AUD — Australian Dollar</option>
+                                    </select>
+                                </label>
                                 <button id="profile-privacy-toggle" type="button" role="switch" aria-checked="false" class="profile-option" onclick="togglePrivacy()">
                                     <span>Privacy mode</span><span class="profile-option-switch" aria-hidden="true"></span>
                                 </button>
