@@ -526,6 +526,43 @@
             renderTransactionsAndMetrics();
         }
 
+        function filterActivityByCategory(category) {
+            const selectedCategory = String(category || '').trim();
+            if (!selectedCategory) return;
+
+            activeCardFilter = 'ALL';
+            selectedCategories = [selectedCategory];
+            selectedMonths = [];
+            searchQuery = '';
+            historyPeriod = 'all';
+            historySelectedYear = '';
+            historySelectedMonth = '';
+            activeTypeFilter = 'ALL';
+
+            const searchInput = document.getElementById('tx-search-input');
+            if (searchInput) searchInput.value = '';
+            renderTypeFilter();
+            renderCardFilters();
+            renderTransactionsAndMetrics();
+            setActiveTab('transactions');
+        }
+
+        document.addEventListener('click', event => {
+            const target = event.target instanceof Element
+                ? event.target.closest('[data-overview-category]')
+                : null;
+            if (target) filterActivityByCategory(target.dataset.overviewCategory);
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            const target = event.target instanceof Element
+                ? event.target.closest('[data-overview-category]')
+                : null;
+            if (!target) return;
+            event.preventDefault();
+            filterActivityByCategory(target.dataset.overviewCategory);
+        });
+
         function setTypeFilter(type) {
             activeTypeFilter = type;
             renderTypeFilter();
@@ -5447,19 +5484,67 @@
         document.addEventListener('keydown', e => {
             if (e.key === 'Escape' && document.getElementById('dd-wp-multi')) { e.stopPropagation(); ddCloseWithdrawalMulti(); }
         }, true);
-        function ddOpenWithdrawalPlanner() {
-            const act = activeCards().filter(c => c.cardType !== 'debit' && ddWithdrawalCategories(c).length > 0);
-            const content = `<div class="mb-5">
-                    <p class="text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-500 dark:text-indigo-300">Withdrawal estimate</p>
-                    <h4 class="mt-1 text-xl font-bold text-slate-900 dark:text-white">Cash withdrawal &amp; cashback</h4>
-                    <p class="mt-1 text-xs text-slate-500">Choose a card and cashback category, then enter its withdrawal charge percentage to see the estimate.</p>
-                </div>
-                ${ddWithdrawalPlannerHtml(act)}
-                ${act.length ? `<div class="mt-5 flex justify-end"><button type="button" onclick="ddOpenWithdrawalMulti()" class="inline-flex items-center gap-2 rounded-lg border border-indigo-400/40 bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-indigo-500">☑️ Plan withdrawals</button></div>` : ''}`;
-            ddModal('Withdrawal Planner', content);
+        let activeInsightsTool = 'insights';
+        function insightsToolsNavigation(activeTool) {
+            const tools = [
+                ['insights', 'Insights'],
+                ['withdrawal', 'Withdrawal Planner'],
+                ['assistant', 'AI Assistant']
+            ];
+            return `<div class="insights-tool-tabs" role="group" aria-label="Insights sections">
+                ${tools.map(([tool, label]) => `<button type="button" class="insights-tool-tab${tool === activeTool ? ' is-active' : ''}" data-insights-tool="${tool}" aria-pressed="${tool === activeTool}" onclick="setInsightsTool('${tool}')">${label}</button>`).join('')}
+            </div>`;
+        }
+        function syncInsightsToolsNavigation(activeTool) {
+            document.querySelectorAll('[data-insights-tool]').forEach(button => {
+                const isActive = button.dataset.insightsTool === activeTool;
+                button.classList.toggle('is-active', isActive);
+                button.setAttribute('aria-pressed', String(isActive));
+            });
+        }
+        function renderWithdrawalPlannerPage() {
+            const insightsContent = document.getElementById('insights-content');
+            if (!insightsContent) throw new Error('Insights screen container is missing.');
+            const act = activeCards().filter(card => card.cardType !== 'debit' && ddWithdrawalCategories(card).length > 0);
+            insightsContent.innerHTML = `${insightsToolsNavigation('withdrawal')}
+                <section class="insights-tool-page">
+                    <div class="mb-5">
+                        <p class="text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-500 dark:text-indigo-300">Withdrawal estimate</p>
+                        <h3 class="mt-1 text-xl font-bold text-slate-900 dark:text-white">Cash withdrawal &amp; cashback</h3>
+                        <p class="mt-1 text-xs text-slate-500">Choose a card and cashback category, then enter its withdrawal charge percentage to see the estimate.</p>
+                    </div>
+                    ${ddWithdrawalPlannerHtml(act)}
+                    ${act.length ? `<div class="mt-5 flex justify-end"><button type="button" onclick="ddOpenWithdrawalMulti()" class="inline-flex items-center gap-2 rounded-lg border border-indigo-400/40 bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-indigo-500">☑️ Plan withdrawals</button></div>` : ''}
+                </section>`;
             ddUpdateWithdrawalPlanner();
         }
+        function setInsightsTool(tool) {
+            if (!['insights', 'withdrawal', 'assistant'].includes(tool)) return;
+            activeInsightsTool = tool;
+            syncInsightsToolsNavigation(tool);
+            const pageTitle = document.getElementById('insights-page-title');
+            if (pageTitle && tool !== 'assistant') {
+                pageTitle.textContent = tool === 'withdrawal' ? 'Withdrawal Planner' : 'Insights';
+            }
+            if (tool === 'assistant') {
+                setActiveTab('assistant');
+                return;
+            }
+            setActiveTab('insights');
+            if (tool === 'withdrawal') {
+                renderWithdrawalPlannerPage();
+                return;
+            }
+            ddInsights(document.getElementById('dd-target')?.value, false);
+        }
+        function ddOpenWithdrawalPlanner() {
+            setInsightsTool('withdrawal');
+        }
         function ddInsights(target, navigate = true) {
+            activeInsightsTool = 'insights';
+            syncInsightsToolsNavigation('insights');
+            const pageTitle = document.getElementById('insights-page-title');
+            if (pageTitle) pageTitle.textContent = 'Insights';
             target = ddNum(target) || 30;
             const act = activeCards().filter(c => c.cardType !== 'debit'), now = new Date(), ym = localDateKey().slice(0, 7);
             const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), d = now.getDate();
@@ -5512,7 +5597,8 @@
                     <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-500">Top cashback card</p><p class="mt-2 truncate text-sm font-semibold text-slate-100">${escapeHtml(ranked[0]?.name || 'No card activity')}</p><p class="mono mt-1 text-xs text-emerald-300">${getCurrencyCode()} ${formatAED(ranked[0]?._yr || 0)}</p></div>
                     <div class="rounded-xl border border-white/[.07] bg-white/[.025] p-4"><p class="text-[10px] uppercase tracking-wider text-slate-500">Categories by spend</p><div class="mt-2 flex flex-wrap gap-2">${topCategories.length ? topCategories.map(([name, amount], index) => `<span class="rounded-full border border-white/[.08] bg-white/[.04] px-2.5 py-1 text-[10px] text-slate-300">${index + 1}. ${escapeHtml(name)} · ${getCurrencyCode()} ${formatAED(amount)}</span>`).join('') : '<span class="text-xs text-slate-500">No purchase data yet.</span>'}</div></div>
                 </div>`;
-            const content = `<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+            const content = `${insightsToolsNavigation('insights')}
+                <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
                     <div><p class="text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-300">Portfolio overview</p><p class="mt-1 text-xs text-slate-500">A snapshot of card utilization, projected month-end rewards, and cashback performance.</p></div>
                     <span class="rounded-full border border-white/[.08] bg-white/[.04] px-3 py-1.5 text-[10px] font-medium text-slate-400">${act.length} active card${act.length === 1 ? '' : 's'} · ${monthLabel(ym)}</span>
                 </div>
@@ -7872,6 +7958,9 @@
             const allPieEntries = Object.entries(breakdownCategories[breakdownType])
                 .filter(([, amount]) => amount > 0)
                 .sort((a, b) => b[1] - a[1]);
+            const categoryActionAttributes = name => allPieEntries.some(([category]) => category === name)
+                ? ` class="statistics-breakdown-chart-category" role="button" tabindex="0" data-overview-category="${escapeHtml(name)}" aria-label="View ${escapeHtml(name)} activity"`
+                : '';
             const pieEntries = allPieEntries.length > 8
                 ? [...allPieEntries.slice(0, 7), ['Other', allPieEntries.slice(7).reduce((sum, [, amount]) => sum + amount, 0)]]
                 : allPieEntries;
@@ -7896,7 +7985,7 @@
             const pieSlicesMarkup = pieSegments.map(segment => {
                 const title = `${segment.name}: ${getCurrencyCode()} ${formatAED(segment.amount)} (${segment.percentage.toFixed(1)}%)`;
                 if (pieSegments.length === 1) {
-                    return `<g><title>${escapeHtml(title)}</title><circle cx="${pieCenterX}" cy="${pieCenterY}" r="${pieRadius}" fill="${segment.color}"></circle></g>`;
+                    return `<g${categoryActionAttributes(segment.name)}><title>${escapeHtml(title)}</title><circle cx="${pieCenterX}" cy="${pieCenterY}" r="${pieRadius}" fill="${segment.color}"></circle></g>`;
                 }
                 const startX = pieCenterX + Math.cos(segment.startAngle) * pieRadius;
                 const startY = pieCenterY + Math.sin(segment.startAngle) * pieRadius;
@@ -7904,7 +7993,7 @@
                 const endY = pieCenterY + Math.sin(segment.endAngle) * pieRadius;
                 const largeArc = segment.endAngle - segment.startAngle > Math.PI ? 1 : 0;
                 const path = `M ${pieCenterX} ${pieCenterY} L ${startX} ${startY} A ${pieRadius} ${pieRadius} 0 ${largeArc} 1 ${endX} ${endY} Z`;
-                return `<g><title>${escapeHtml(title)}</title><path d="${path}" fill="${segment.color}"></path></g>`;
+                return `<g${categoryActionAttributes(segment.name)}><title>${escapeHtml(title)}</title><path d="${path}" fill="${segment.color}"></path></g>`;
             }).join('');
             const pieLabels = pieSegments.map(segment => {
                 const side = Math.cos(segment.middleAngle) >= 0 ? 'right' : 'left';
@@ -7941,27 +8030,14 @@
             const rightPieLabels = pieLabels.filter(label => label.side === 'right');
             positionPieLabels(leftPieLabels);
             positionPieLabels(rightPieLabels);
-            const categoryIcon = name => {
-                const normalized = name.toLowerCase();
-                if (/dining|food|grocery|restaurant/.test(normalized)) return '🍽️';
-                if (/travel|transport/.test(normalized)) return '🚌';
-                if (/fuel|gas/.test(normalized)) return '⛽';
-                if (/shopping|online/.test(normalized)) return '📦';
-                if (/government|govt/.test(normalized)) return '🏛️';
-                if (/payment|debt|repaid/.test(normalized)) return '💳';
-                if (/cashback|reward/.test(normalized)) return '💰';
-                if (/transfer/.test(normalized)) return '↔️';
-                return '📌';
-            };
             const breakdownDetailsMarkup = allPieEntries.length ? `
                 <ol class="statistics-breakdown-details" aria-label="Category breakdown">
                     ${allPieEntries.map(([name, amount], index) => {
                         const percentage = amount / breakdownTotal * 100;
                         const percentageLabel = percentage < 1 ? `${percentage.toFixed(1)}%` : `${Math.round(percentage)}%`;
                         const colorIndex = allPieEntries.length > 8 ? Math.min(index, 7) : index;
-                        return `<li class="statistics-breakdown-detail">
+                        return `<li class="statistics-breakdown-detail" role="button" tabindex="0" data-overview-category="${escapeHtml(name)}" aria-label="View ${escapeHtml(name)} activity">
                             <span class="statistics-breakdown-detail-percent" style="background-color:${breakdownColors[colorIndex]}">${percentageLabel}</span>
-                            <span class="statistics-breakdown-detail-icon" aria-hidden="true">${categoryIcon(name)}</span>
                             <span class="statistics-breakdown-detail-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
                             <strong class="statistics-breakdown-detail-amount">${getCurrencyCode()} ${formatAED(amount)}</strong>
                         </li>`;
@@ -7973,16 +8049,16 @@
                 const textAnchor = label.side === 'left' ? 'end' : 'start';
                 const shortName = Array.from(label.name);
                 const displayName = shortName.length > 12 ? `${shortName.slice(0, 11).join('')}…` : label.name;
-                const labelText = `${categoryIcon(label.name)} ${displayName}`;
+                const labelText = displayName;
                 const connector = `M ${pieCenterX + Math.cos(label.middleAngle) * pieRadius} ${pieCenterY + Math.sin(label.middleAngle) * pieRadius} L ${label.anchorX} ${label.anchorY} L ${lineX} ${label.labelY}`;
-                return `<g>
+                return `<g${categoryActionAttributes(label.name)}>
                     <path class="statistics-breakdown-connector" d="${connector}" stroke="${label.color}"></path>
                     <text class="statistics-breakdown-category" x="${textX}" y="${label.labelY - 2}" text-anchor="${textAnchor}">${escapeHtml(labelText)}</text>
                     <text class="statistics-breakdown-percent" x="${textX}" y="${label.labelY + 12}" text-anchor="${textAnchor}">${label.percentage.toFixed(1)}%</text>
                 </g>`;
             }).join('');
             const breakdownChartMarkup = breakdownTotal > 0 ? `
-                <svg viewBox="0 0 360 290" role="img" aria-label="${breakdownTypeLabel} categories totaling ${getCurrencyCode()} ${formatAED(breakdownTotal)}">
+                <svg viewBox="0 0 360 290" role="group" aria-label="${breakdownTypeLabel} categories totaling ${getCurrencyCode()} ${formatAED(breakdownTotal)}">
                     ${pieSlicesMarkup}
                     ${pieLabelMarkup}
                 </svg>` : `<p class="statistics-breakdown-empty">No ${breakdownTypeLabel.toLowerCase()} transactions for this period.</p>`;

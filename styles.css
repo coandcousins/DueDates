@@ -42,6 +42,18 @@
         .insights-table-wrap { width: 100%; min-width: 0; }
         .insights-table { table-layout: fixed; border-collapse: collapse; }
         .insights-table th, .insights-table td { min-width: 0; overflow-wrap: anywhere; }
+        html #tab-panel-insights > .panel.overview-body-act { padding-top: 0; }
+        #tab-panel-insights #insights-content { padding-top: 8px; }
+        .insights-tool-tabs { display: flex; width: 100%; max-width: 620px; margin: 0 auto; gap: 4px; padding: 4px; border: 1px solid #e2e8f0; border-radius: 20px; background: #f1f5f9; }
+        .insights-tool-tab { min-width: 0; min-height: 40px; flex: 1; padding: 11px 8px; border: 0; border-radius: 14px; background: transparent; color: #64748b; font: inherit; font-size: 12px; font-weight: 600; line-height: 1.25; text-align: center; white-space: normal; cursor: pointer; transition: background .15s ease, color .15s ease, box-shadow .15s ease; }
+        .insights-tool-tab:hover { color: #334155; }
+        .insights-tool-tab.is-active { background: #fff; color: #4338ca; box-shadow: 0 1px 3px rgba(15,23,42,.12); }
+        .insights-tool-tab:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
+        html.dark .insights-tool-tabs { border-color: #272d3d; background: #0b0d13; }
+        html.dark .insights-tool-tab { color: #94a3b8; }
+        html.dark .insights-tool-tab:hover { color: #e2e8f0; }
+        html.dark .insights-tool-tab.is-active { background: #4f46e5; color: #fff; }
+        .insights-tool-page { width: 100%; }
         .activity-trend-chart.is-empty .activity-trend-line,
         .activity-trend-chart.is-empty .activity-trend-area { opacity: .4; }
         .saved-cards-toggle-track { position: relative; width: 36px; height: 20px; flex: none; border-radius: 999px; background: #94a3b8; transition: background .2s ease; }
@@ -291,6 +303,18 @@
             gap: 8px;
             padding: 4px 0;
             border-bottom: 1px solid #e5e7eb;
+            cursor: pointer;
+        }
+        .statistics-breakdown-detail:focus-visible {
+            outline: 2px solid #6366f1;
+            outline-offset: 2px;
+        }
+        .statistics-breakdown-chart-category {
+            cursor: pointer;
+        }
+        .statistics-breakdown-chart-category:focus-visible {
+            outline: 2px solid #6366f1;
+            outline-offset: 2px;
         }
         .statistics-breakdown-detail-percent {
             display: grid;
@@ -305,7 +329,6 @@
             font-variant-numeric: tabular-nums;
             font-weight: 700;
         }
-        .statistics-breakdown-detail-icon { flex: none; font-size: 16px; line-height: 1; }
         .statistics-breakdown-detail-name {
             min-width: 0;
             flex: 1;
@@ -2819,6 +2842,15 @@ html.dark #settings-modal input[type="radio"]:focus { box-shadow: none !importan
 #settings-modal input[type="radio"]:focus-visible { outline: 2px solid rgba(99, 102, 241, .55); outline-offset: 2px; }
 
 .tab-panel[hidden] { display: none !important; }
+html #app-shell:has(#tab-panel-assistant:not([hidden])) > header { display: none !important; }
+html #app-shell:has(#tab-panel-assistant:not([hidden])) > main { padding-top: 0 !important; }
+html #app-shell main > :not([hidden])#tab-panel-assistant { margin-top: 0 !important; }
+html #app-shell main:has(#tab-panel-assistant:not([hidden])) > .grid { margin-top: 0 !important; }
+html #tab-panel-assistant > .ai-assistant-panel { padding-top: 8px !important; }
+@media (min-width: 640px) {
+    html #app-shell:has(#tab-panel-insights:not([hidden])) > header { display: none !important; }
+}
+html #app-shell main > :not([hidden])#tab-panel-insights { margin-top: 0 !important; }
 #sidebar-nav [data-tab-target].is-active {
     color: #fff;
     background: rgba(255,255,255,.07);
@@ -2832,15 +2864,22 @@ html.dark #settings-modal input[type="radio"]:focus { box-shadow: none !importan
         inset: 0;
         display: flex;
         flex-direction: column;
-        padding: 12px 12px calc(106px + env(safe-area-inset-bottom, 0px));
+        margin-top: 0 !important;
+        padding: 0 12px calc(106px + env(safe-area-inset-bottom, 0px));
         background: #f7f8fc;
     }
     #tab-panel-assistant[hidden] { display: none !important; }
     #tab-panel-assistant .ai-assistant-panel {
         display: flex;
+        position: relative;
+        z-index: 1;
+        width: calc(100% + 24px);
+        flex: 1;
         min-height: 0;
-        height: 100%;
+        height: auto;
         flex-direction: column;
+        margin: -24px -12px 0;
+        padding: 8px 12px 20px;
         border-radius: 24px;
         background: rgba(255,255,255,.96);
     }
@@ -4197,6 +4236,7 @@ html.dark .mobile-card-category-row { border-color: #293244; }
     html #tab-panel-budget .activity-screen-header.saved-cards-header,
     html #tab-panel-transactions .activity-screen-header.saved-cards-header,
     html #tab-panel-insights .activity-screen-header.saved-cards-header,
+    html #tab-panel-assistant .activity-screen-header.saved-cards-header,
     html #tab-panel-profile .activity-screen-header.saved-cards-header {
         width: 100vw;
         max-width: 100vw;
@@ -4232,6 +4272,7 @@ html.dark .mobile-card-category-row { border-color: #293244; }
         padding: 24px 0 32px;
         border-radius: 24px 24px 0 0;
     }
+    html #tab-panel-insights > .panel.overview-body-act { padding-top: 0; }
     html #history-section {
         width: 100%;
     }
