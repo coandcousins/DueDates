@@ -44,7 +44,7 @@
         .insights-table th, .insights-table td { min-width: 0; overflow-wrap: anywhere; }
         html #tab-panel-insights > .panel.overview-body-act { padding-top: 0; }
         #tab-panel-insights #insights-content { padding-top: 8px; }
-        .insights-tool-tabs { display: flex; width: 100%; max-width: 620px; margin: 0 auto; gap: 4px; padding: 4px; border: 1px solid #e2e8f0; border-radius: 20px; background: #f1f5f9; }
+        .insights-tool-tabs { display: flex; width: 100%; max-width: 620px; margin: 10px 0 20px 0; gap: 4px; padding: 4px; border: 1px solid #e2e8f0; border-radius: 20px; background: #f1f5f9; }
         .insights-tool-tab { min-width: 0; min-height: 40px; flex: 1; padding: 11px 8px; border: 0; border-radius: 14px; background: transparent; color: #64748b; font: inherit; font-size: 12px; font-weight: 600; line-height: 1.25; text-align: center; white-space: normal; cursor: pointer; transition: background .15s ease, color .15s ease, box-shadow .15s ease; }
         .insights-tool-tab:hover { color: #334155; }
         .insights-tool-tab.is-active { background: #fff; color: #4338ca; box-shadow: 0 1px 3px rgba(15,23,42,.12); }
@@ -284,10 +284,11 @@
             font-weight: 700;
         }
         .statistics-breakdown-switch button strong { font-size: 11px; font-variant-numeric: tabular-nums; }
-        .statistics-breakdown-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-        .statistics-breakdown-connector { fill: none; stroke-width: 1.15; opacity: .8; }
-        .statistics-breakdown-category { fill: #334155; font-family: Inter, sans-serif; font-size: 10px; font-weight: 700; }
-        .statistics-breakdown-percent { fill: #64748b; font-family: Inter, sans-serif; font-size: 9px; }
+        .statistics-breakdown-chart svg { display: block; width: 100%; max-width: 360px; height: auto; margin: 0 auto; overflow: visible; }
+        .statistics-donut-arc { fill: none; stroke-linecap: butt; }
+        .statistics-donut-center-label { fill: #64748b; font-family: Inter, sans-serif; font-size: 8px; font-weight: 700; letter-spacing: .12em; }
+        .statistics-donut-center-total { fill: #1e293b; font-family: Inter, sans-serif; font-size: 10px; font-variant-numeric: tabular-nums; font-weight: 700; }
+        .statistics-donut-center-currency { fill: #64748b; font-family: Inter, sans-serif; font-size: 7px; font-weight: 600; }
         .statistics-breakdown-empty { margin: 28px 16px 34px; color: #94a3b8; font-size: 12px; text-align: center; }
         .statistics-breakdown-details {
             margin: 4px 16px 0;
@@ -387,8 +388,9 @@
         html.dark .statistics-budget-status.is-over { background: rgba(239,68,68,.16); color: #fca5a5; }
         html.dark .statistics-budget-status.is-unset { background: #252938; color: #cbd5e1; }
         html.dark .statistics-budget-progress { background: #303548; }
-        html.dark .statistics-breakdown-category { fill: #e2e8f0; }
-        html.dark .statistics-breakdown-percent { fill: #aab3c5; }
+        html.dark .statistics-donut-center-label,
+        html.dark .statistics-donut-center-currency { fill: #94a3b8; }
+        html.dark .statistics-donut-center-total { fill: #e2e8f0; }
         html.dark .statistics-breakdown-details,
         html.dark .statistics-breakdown-detail { border-color: #272a3a; }
         html.dark .statistics-period-arrow { background: #252938; color: #e2e8f0; border-color: rgba(148,163,184,.12); }
@@ -4186,6 +4188,13 @@ html .mobile-card-action-delete:hover .mobile-card-action-icon { background: #dc
 .mobile-card-detail-row > strong { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
 .mobile-card-detail-row .is-negative { color: #b91c1c; }
 .mobile-card-detail-note { margin: 0; color: #475569; font-size: 11px; font-weight: 600; }
+.card-cashback-breakdown { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(148,163,184,.35); }
+.card-cashback-breakdown h4 { margin: 0 0 4px; font-size: 11px; font-weight: 700; opacity: .8; }
+.card-cashback-breakdown-list { display: grid; gap: 2px; }
+.card-cashback-breakdown-row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid rgba(148,163,184,.15); }
+.card-cashback-breakdown-row > span { min-width: 0; overflow-wrap: anywhere; opacity: .72; }
+.card-cashback-breakdown-row > strong { flex: none; font-variant-numeric: tabular-nums; }
+.card-cashback-breakdown-empty { margin: 0; font-size: 11px; opacity: .65; }
 .mobile-card-pending-cashback {
     display: flex;
     align-items: center;

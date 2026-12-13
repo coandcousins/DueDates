@@ -6151,6 +6151,70 @@
                 </div>`;
         }
 
+        function cashbackByCategoryHtml(card, cardTransactions, asOfDate) {
+            if (isDebit(card)) return '';
+
+            const [year, month, day] = asOfDate.split('-').map(Number);
+            const today = new Date(year, month - 1, day);
+            const statementDay = Number(card.statementDay);
+            const hasStatementDay = Number.isInteger(statementDay) && statementDay >= 1 && statementDay <= 31;
+            let statementEnd;
+            let statementStart;
+            if (hasStatementDay) {
+                const currentStatement = nextOccurrence(statementDay, new Date(year, month - 1, 1));
+                statementEnd = currentStatement <= today
+                    ? currentStatement
+                    : nextOccurrence(statementDay, new Date(year, month - 2, 1));
+                const previousStatement = nextOccurrence(
+                    statementDay,
+                    new Date(statementEnd.getFullYear(), statementEnd.getMonth() - 1, 1)
+                );
+                statementStart = new Date(
+                    previousStatement.getFullYear(),
+                    previousStatement.getMonth(),
+                    previousStatement.getDate() + 1
+                );
+            } else {
+                statementEnd = new Date(year, month - 1, 0);
+                statementStart = new Date(statementEnd.getFullYear(), statementEnd.getMonth(), 1);
+            }
+            const statementStartKey = localDateKey(statementStart);
+            const statementEndKey = localDateKey(statementEnd);
+            const statementMonthLabel = statementEnd.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+            const periodLabel = hasStatementDay ? `${statementMonthLabel} statement` : statementMonthLabel;
+            const totals = new Map();
+            cardTransactions.forEach(tx => {
+                const amount = isImmediateCashbackTransaction(tx)
+                    ? parseFloat(tx.amount) || 0
+                    : parseFloat(tx.cashback) || 0;
+                const transactionDate = tx.date || '';
+                if (amount === 0 || !/^\d{4}-\d{2}-\d{2}$/.test(transactionDate) ||
+                    transactionDate < statementStartKey || transactionDate > statementEndKey) return;
+
+                const transactionCategory = String(tx.category || '').trim();
+                const category = transactionCategory && transactionCategory.toLowerCase() !== 'cashback'
+                    ? transactionCategory
+                    : 'Uncategorized';
+                totals.set(category, (totals.get(category) || 0) + amount);
+            });
+
+            const rows = [...totals.entries()]
+                .sort(([categoryA, amountA], [categoryB, amountB]) => amountB - amountA || categoryA.localeCompare(categoryB))
+                .map(([category, amount]) => `
+                    <div class="card-cashback-breakdown-row">
+                        <span>${escapeHtml(category)}</span>
+                        <strong>${getCurrencyCode()} ${formatAED(amount)}</strong>
+                    </div>`).join('');
+
+            return `
+                <section class="card-cashback-breakdown" aria-label="Cashback earned by category for ${escapeHtml(periodLabel)}">
+                    <h4>Cashback earned by category · ${escapeHtml(periodLabel)}</h4>
+                    ${rows
+                        ? `<div class="card-cashback-breakdown-list">${rows}</div>`
+                        : `<p class="card-cashback-breakdown-empty">No cashback earned in ${escapeHtml(periodLabel)}.</p>`}
+                </section>`;
+        }
+
         function mobileCardDetailsHtml(c, slotClass = 'mobile-card-details-selected') {
             if (!c) return `<div class="mobile-card-details-slot ${slotClass}"></div>`;
             const today = localDateKey();
@@ -6231,6 +6295,7 @@
                             ${pendingCashbackHtml}
                             ${detailRowsAfterCashback}
                         </div>
+                        ${cashbackByCategoryHtml(c, cardTransactions, today)}
                         ${topCategoriesHtml}
                     </section>
                 </div>`;
@@ -6500,6 +6565,7 @@
                                     </div>
                                 </div>
                             </details>
+                            ${cashbackByCategoryHtml(c, cardTx, todayKey)}
                             ${pendingHtml}
                             ${emiHtml}
                             ${ddTileExtras(c)}
@@ -7954,88 +8020,57 @@
             const breakdownType = financialOverviewMode === 'budget' ? 'expense' : financialBreakdownType;
             const breakdownTypeLabel = breakdownType === 'income' ? 'Income' : 'Expense';
             const breakdownTotal = breakdownTotals[breakdownType];
-            const breakdownColors = ['#f56c63', '#ff984e', '#ffc846', '#f4df2e', '#8ccf4d', '#49c6c0', '#64b8e4', '#9568d8'];
-            const allPieEntries = Object.entries(breakdownCategories[breakdownType])
+            const breakdownColors = ['#6D5BD0', '#2563EB', '#0F766E', '#B45309', '#BE123C', '#15803D', '#0369A1', '#7C2D12'];
+            const allCategoryEntries = Object.entries(breakdownCategories[breakdownType])
                 .filter(([, amount]) => amount > 0)
                 .sort((a, b) => b[1] - a[1]);
-            const categoryActionAttributes = name => allPieEntries.some(([category]) => category === name)
+            const categoryActionAttributes = name => allCategoryEntries.some(([category]) => category === name)
                 ? ` class="statistics-breakdown-chart-category" role="button" tabindex="0" data-overview-category="${escapeHtml(name)}" aria-label="View ${escapeHtml(name)} activity"`
                 : '';
-            const pieEntries = allPieEntries.length > 8
-                ? [...allPieEntries.slice(0, 7), ['Other', allPieEntries.slice(7).reduce((sum, [, amount]) => sum + amount, 0)]]
-                : allPieEntries;
-            const pieCenterX = 180;
-            const pieCenterY = 145;
-            const pieRadius = 76;
-            let pieStartAngle = -Math.PI / 2;
-            const pieSegments = pieEntries.map(([name, amount], index) => {
-                const sweepAngle = breakdownTotal > 0 ? amount / breakdownTotal * Math.PI * 2 : 0;
-                const segment = {
-                    name,
-                    amount,
-                    color: breakdownColors[index % breakdownColors.length],
-                    startAngle: pieStartAngle,
-                    endAngle: pieStartAngle + sweepAngle,
-                    middleAngle: pieStartAngle + sweepAngle / 2,
-                    percentage: breakdownTotal > 0 ? amount / breakdownTotal * 100 : 0
-                };
-                pieStartAngle += sweepAngle;
-                return segment;
-            });
-            const pieSlicesMarkup = pieSegments.map(segment => {
-                const title = `${segment.name}: ${getCurrencyCode()} ${formatAED(segment.amount)} (${segment.percentage.toFixed(1)}%)`;
-                if (pieSegments.length === 1) {
-                    return `<g${categoryActionAttributes(segment.name)}><title>${escapeHtml(title)}</title><circle cx="${pieCenterX}" cy="${pieCenterY}" r="${pieRadius}" fill="${segment.color}"></circle></g>`;
+            const donutEntries = allCategoryEntries.length > 8
+                ? [...allCategoryEntries.slice(0, 7), ['Other', allCategoryEntries.slice(7).reduce((sum, [, amount]) => sum + amount, 0)]]
+                : allCategoryEntries;
+            const donutCenterX = 160;
+            const donutCenterY = 160;
+            const donutRadius = 92;
+            const donutStrokeWidth = 56;
+            let segmentStartAngle = -Math.PI / 2;
+            const donutSegmentsMarkup = donutEntries.map(([name, amount], index) => {
+                const percentage = breakdownTotal > 0 ? amount / breakdownTotal * 100 : 0;
+                const sweepAngle = Math.PI * 2 * percentage / 100;
+                const colorIndex = allCategoryEntries.length > 8 ? Math.min(index, 7) : index;
+                const color = breakdownColors[colorIndex % breakdownColors.length];
+                const title = `${name}: ${getCurrencyCode()} ${formatAED(amount)} (${percentage.toFixed(1)}%)`;
+                const actionAttributes = allCategoryEntries.length > 8 && index === 7
+                    ? ''
+                    : categoryActionAttributes(name);
+                let segment;
+                if (donutEntries.length === 1) {
+                    segment = `<circle class="statistics-donut-arc" cx="${donutCenterX}" cy="${donutCenterY}" r="${donutRadius}" stroke="${color}" stroke-width="${donutStrokeWidth}"></circle>`;
+                } else {
+                    const gapAngle = Math.min(0.09, sweepAngle * 0.5);
+                    const arcStartAngle = segmentStartAngle + gapAngle / 2;
+                    const arcEndAngle = segmentStartAngle + sweepAngle - gapAngle / 2;
+                    const largeArc = arcEndAngle - arcStartAngle > Math.PI ? 1 : 0;
+                    const startX = donutCenterX + Math.cos(arcStartAngle) * donutRadius;
+                    const startY = donutCenterY + Math.sin(arcStartAngle) * donutRadius;
+                    const endX = donutCenterX + Math.cos(arcEndAngle) * donutRadius;
+                    const endY = donutCenterY + Math.sin(arcEndAngle) * donutRadius;
+                    const path = `M ${startX.toFixed(2)} ${startY.toFixed(2)} A ${donutRadius} ${donutRadius} 0 ${largeArc} 1 ${endX.toFixed(2)} ${endY.toFixed(2)}`;
+                    segment = `<path class="statistics-donut-arc" d="${path}" stroke="${color}" stroke-width="${donutStrokeWidth}"></path>`;
                 }
-                const startX = pieCenterX + Math.cos(segment.startAngle) * pieRadius;
-                const startY = pieCenterY + Math.sin(segment.startAngle) * pieRadius;
-                const endX = pieCenterX + Math.cos(segment.endAngle) * pieRadius;
-                const endY = pieCenterY + Math.sin(segment.endAngle) * pieRadius;
-                const largeArc = segment.endAngle - segment.startAngle > Math.PI ? 1 : 0;
-                const path = `M ${pieCenterX} ${pieCenterY} L ${startX} ${startY} A ${pieRadius} ${pieRadius} 0 ${largeArc} 1 ${endX} ${endY} Z`;
-                return `<g${categoryActionAttributes(segment.name)}><title>${escapeHtml(title)}</title><path d="${path}" fill="${segment.color}"></path></g>`;
+                segmentStartAngle += sweepAngle;
+                return `<g${actionAttributes}>
+                    <title>${escapeHtml(title)}</title>
+                    ${segment}
+                </g>`;
             }).join('');
-            const pieLabels = pieSegments.map(segment => {
-                const side = Math.cos(segment.middleAngle) >= 0 ? 'right' : 'left';
-                return {
-                    ...segment,
-                    side,
-                    anchorX: pieCenterX + Math.cos(segment.middleAngle) * (pieRadius + 8),
-                    anchorY: pieCenterY + Math.sin(segment.middleAngle) * (pieRadius + 8)
-                };
-            });
-            const positionPieLabels = sideLabels => {
-                sideLabels.sort((a, b) => a.anchorY - b.anchorY);
-                const minY = 19;
-                const maxY = 267;
-                const gap = 33;
-                sideLabels.forEach(label => {
-                    label.labelY = Math.max(minY, Math.min(maxY, label.anchorY));
-                });
-                for (let index = 1; index < sideLabels.length; index++) {
-                    sideLabels[index].labelY = Math.max(sideLabels[index].labelY, sideLabels[index - 1].labelY + gap);
-                }
-                if (sideLabels.length && sideLabels[sideLabels.length - 1].labelY > maxY) {
-                    sideLabels[sideLabels.length - 1].labelY = maxY;
-                    for (let index = sideLabels.length - 2; index >= 0; index--) {
-                        sideLabels[index].labelY = Math.min(sideLabels[index].labelY, sideLabels[index + 1].labelY - gap);
-                    }
-                }
-                if (sideLabels.length && sideLabels[0].labelY < minY) {
-                    const offset = minY - sideLabels[0].labelY;
-                    sideLabels.forEach(label => { label.labelY += offset; });
-                }
-            };
-            const leftPieLabels = pieLabels.filter(label => label.side === 'left');
-            const rightPieLabels = pieLabels.filter(label => label.side === 'right');
-            positionPieLabels(leftPieLabels);
-            positionPieLabels(rightPieLabels);
-            const breakdownDetailsMarkup = allPieEntries.length ? `
+            const breakdownDetailsMarkup = allCategoryEntries.length ? `
                 <ol class="statistics-breakdown-details" aria-label="Category breakdown">
-                    ${allPieEntries.map(([name, amount], index) => {
+                    ${allCategoryEntries.map(([name, amount], index) => {
                         const percentage = amount / breakdownTotal * 100;
                         const percentageLabel = percentage < 1 ? `${percentage.toFixed(1)}%` : `${Math.round(percentage)}%`;
-                        const colorIndex = allPieEntries.length > 8 ? Math.min(index, 7) : index;
+                        const colorIndex = allCategoryEntries.length > 8 ? Math.min(index, 7) : index;
                         return `<li class="statistics-breakdown-detail" role="button" tabindex="0" data-overview-category="${escapeHtml(name)}" aria-label="View ${escapeHtml(name)} activity">
                             <span class="statistics-breakdown-detail-percent" style="background-color:${breakdownColors[colorIndex]}">${percentageLabel}</span>
                             <span class="statistics-breakdown-detail-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
@@ -8043,24 +8078,12 @@
                         </li>`;
                     }).join('')}
                 </ol>` : '';
-            const pieLabelMarkup = pieLabels.map(label => {
-                const lineX = label.side === 'left' ? 100 : 260;
-                const textX = label.side === 'left' ? 94 : 266;
-                const textAnchor = label.side === 'left' ? 'end' : 'start';
-                const shortName = Array.from(label.name);
-                const displayName = shortName.length > 12 ? `${shortName.slice(0, 11).join('')}…` : label.name;
-                const labelText = displayName;
-                const connector = `M ${pieCenterX + Math.cos(label.middleAngle) * pieRadius} ${pieCenterY + Math.sin(label.middleAngle) * pieRadius} L ${label.anchorX} ${label.anchorY} L ${lineX} ${label.labelY}`;
-                return `<g${categoryActionAttributes(label.name)}>
-                    <path class="statistics-breakdown-connector" d="${connector}" stroke="${label.color}"></path>
-                    <text class="statistics-breakdown-category" x="${textX}" y="${label.labelY - 2}" text-anchor="${textAnchor}">${escapeHtml(labelText)}</text>
-                    <text class="statistics-breakdown-percent" x="${textX}" y="${label.labelY + 12}" text-anchor="${textAnchor}">${label.percentage.toFixed(1)}%</text>
-                </g>`;
-            }).join('');
             const breakdownChartMarkup = breakdownTotal > 0 ? `
-                <svg viewBox="0 0 360 290" role="group" aria-label="${breakdownTypeLabel} categories totaling ${getCurrencyCode()} ${formatAED(breakdownTotal)}">
-                    ${pieSlicesMarkup}
-                    ${pieLabelMarkup}
+                <svg viewBox="0 0 320 320" role="group" aria-label="${breakdownTypeLabel} categories totaling ${getCurrencyCode()} ${formatAED(breakdownTotal)}">
+                    ${donutSegmentsMarkup}
+                    <text class="statistics-donut-center-label" x="${donutCenterX}" y="150" text-anchor="middle">${breakdownTypeLabel.toUpperCase()}</text>
+                    <text class="statistics-donut-center-total" x="${donutCenterX}" y="165" text-anchor="middle">${formatAED(breakdownTotal)}</text>
+                    <text class="statistics-donut-center-currency" x="${donutCenterX}" y="176" text-anchor="middle">${getCurrencyCode()}</text>
                 </svg>` : `<p class="statistics-breakdown-empty">No ${breakdownTypeLabel.toLowerCase()} transactions for this period.</p>`;
             const periodKind = financialPeriod === 'ytd' ? 'year' : financialPeriod;
             const selectedOptionIndex = activePeriodOption ? activeOptions.findIndex(option => option.key === activePeriodOption.key) : -1;
