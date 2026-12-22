@@ -801,61 +801,76 @@
                             <h2 id="profile-name">Guest</h2>
                             <p id="profile-subtitle">Guest mode · This device</p>
                         </div>
-                        <div class="profile-details-grid">
-                            <article class="profile-detail-card">
-                                <p>Member since</p>
-                                <strong id="profile-member-since">This device</strong>
-                            </article>
-                            <article class="profile-detail-card">
-                                <p>Account type</p>
-                                <strong id="profile-account-type">Local guest</strong>
-                            </article>
-                        </div>
-                        <div class="profile-actions">
+                        <section class="profile-options-section" aria-label="Settings and tools">
+                            <div class="profile-section-heading">
+                                <h2>Settings &amp; tools</h2>
+                                <p>Make the app yours, manage your data, and find helpful tools.</p>
+                            </div>
+                            <div class="profile-options-grid">
+                                <section class="profile-option-group profile-option-group-wide" aria-labelledby="profile-display-heading">
+                                    <div class="profile-option-group-heading">
+                                        <h3 id="profile-display-heading">Display &amp; privacy</h3>
+                                        <p>Choose how information appears on this device.</p>
+                                    </div>
+                                    <div class="profile-option-group-grid">
+                                        <label class="profile-currency-setting" for="currency-setting">
+                                            <span class="profile-currency-copy"><strong>Currency</strong><small>Display only; amounts are not converted.</small></span>
+                                            <select id="currency-setting" aria-label="Display currency" onchange="setCurrency(this.value)">
+                                                <option value="AED">AED — UAE Dirham</option>
+                                                <option value="USD">USD — US Dollar</option>
+                                                <option value="EUR">EUR — Euro</option>
+                                                <option value="GBP">GBP — British Pound</option>
+                                                <option value="INR">INR — Indian Rupee</option>
+                                                <option value="SAR">SAR — Saudi Riyal</option>
+                                                <option value="QAR">QAR — Qatari Riyal</option>
+                                                <option value="KWD">KWD — Kuwaiti Dinar</option>
+                                                <option value="BHD">BHD — Bahraini Dinar</option>
+                                                <option value="OMR">OMR — Omani Rial</option>
+                                                <option value="JPY">JPY — Japanese Yen</option>
+                                                <option value="CAD">CAD — Canadian Dollar</option>
+                                                <option value="AUD">AUD — Australian Dollar</option>
+                                            </select>
+                                        </label>
+                                        <button id="profile-privacy-toggle" type="button" role="switch" aria-checked="false" class="profile-option" onclick="togglePrivacy()">
+                                            <span>Privacy mode</span><span class="profile-option-switch" aria-hidden="true"></span>
+                                        </button>
+                                    </div>
+                                </section>
+                                <section class="profile-option-group" aria-labelledby="profile-data-heading">
+                                    <div class="profile-option-group-heading">
+                                        <h3 id="profile-data-heading">Data &amp; backups</h3>
+                                        <p>Keep a copy of your information or bring data in.</p>
+                                    </div>
+                                    <div class="profile-option-group-grid">
+                                        <button type="button" class="profile-option" onclick="exportBackup()">Export Backup</button>
+                                        <button type="button" class="profile-option" onclick="exportBackupXlsx()">Export XLSX</button>
+                                        <label for="backup-file-input" class="profile-option">Import Backup</label>
+                                        <button type="button" class="profile-option" onclick="openUtilityModal('import-modal')">Import Excel / CSV</button>
+                                        <button type="button" class="profile-option" onclick="exportDueDatesIcs()">Export Due Dates</button>
+                                    </div>
+                                </section>
+                                <section class="profile-option-group" aria-labelledby="profile-tools-heading">
+                                    <div class="profile-option-group-heading">
+                                        <h3 id="profile-tools-heading">Helpful tools</h3>
+                                        <p>Shortcuts for managing cards and planning.</p>
+                                    </div>
+                                    <div class="profile-option-group-grid">
+                                        <button type="button" class="profile-option" onclick="openUtilityModal('recommender-modal')">Best Card Recommender</button>
+                                        <button type="button" class="profile-option" onclick="enableDueReminders()">Enable Due Reminders</button>
+                                        <button type="button" class="profile-option" onclick="repairMissingCardLinks()">Fix Card Links</button>
+                                        <button type="button" class="profile-option" onclick="setInsightsTool('assistant')">AI Assistant</button>
+                                        <button type="button" class="profile-option" onclick="ddOpenWithdrawalPlanner()">Withdrawal Planner</button>
+                                        <button type="button" class="profile-option profile-option-danger" onclick="clearAllData()">Reset Data</button>
+                                    </div>
+                                </section>
+                            </div>
+                        </section>
+                        <div class="profile-account-actions" aria-label="Account actions">
                             <button id="profile-sign-in-btn" type="button" onclick="openAuthGate()" class="profile-action-btn profile-action-primary">Sign in to sync</button>
                             <button id="profile-set-pin-btn" type="button" onclick="openLoginPinSetup()" class="profile-action-btn hidden">Set login PIN</button>
                             <button id="profile-change-password-btn" type="button" onclick="openChangePassword()" class="profile-action-btn hidden">Change password</button>
                             <button id="profile-sign-out-btn" type="button" onclick="signOut()" class="profile-action-btn profile-action-secondary hidden">Sign out</button>
                         </div>
-                        <section class="profile-options-section" aria-label="Settings and tools">
-                            <div class="profile-options-grid">
-                                <label class="profile-currency-setting" for="currency-setting">
-                                    <span class="profile-currency-copy"><strong>Currency</strong><small>Display only; amounts are not converted.</small></span>
-                                    <select id="currency-setting" aria-label="Display currency" onchange="setCurrency(this.value)">
-                                        <option value="AED">AED — UAE Dirham</option>
-                                        <option value="USD">USD — US Dollar</option>
-                                        <option value="EUR">EUR — Euro</option>
-                                        <option value="GBP">GBP — British Pound</option>
-                                        <option value="INR">INR — Indian Rupee</option>
-                                        <option value="SAR">SAR — Saudi Riyal</option>
-                                        <option value="QAR">QAR — Qatari Riyal</option>
-                                        <option value="KWD">KWD — Kuwaiti Dinar</option>
-                                        <option value="BHD">BHD — Bahraini Dinar</option>
-                                        <option value="OMR">OMR — Omani Rial</option>
-                                        <option value="JPY">JPY — Japanese Yen</option>
-                                        <option value="CAD">CAD — Canadian Dollar</option>
-                                        <option value="AUD">AUD — Australian Dollar</option>
-                                    </select>
-                                </label>
-                                <button id="profile-privacy-toggle" type="button" role="switch" aria-checked="false" class="profile-option" onclick="togglePrivacy()">
-                                    <span>Privacy mode</span><span class="profile-option-switch" aria-hidden="true"></span>
-                                </button>
-                                <button id="profile-theme-toggle" type="button" role="switch" aria-checked="false" class="profile-option" onclick="toggleTheme()">
-                                    <span>Theme</span><span class="profile-option-switch" aria-hidden="true"></span>
-                                </button>
-                                <button type="button" class="profile-option" onclick="openUtilityModal('recommender-modal')">Best Card Recommender</button>
-                                <button type="button" class="profile-option" onclick="openUtilityModal('import-modal')">Import Excel / CSV</button>
-                                <button type="button" class="profile-option" onclick="exportBackup()">Export Backup</button>
-                                <button type="button" class="profile-option" onclick="exportBackupXlsx()">Export XLSX</button>
-                                <label for="backup-file-input" class="profile-option">Import Backup</label>
-                                <button type="button" class="profile-option" onclick="exportDueDatesIcs()">Export Due Dates</button>
-                                <button type="button" class="profile-option" onclick="enableDueReminders()">Enable Due Reminders</button>
-                                <button type="button" class="profile-option" onclick="repairMissingCardLinks()">Fix Card Links</button>
-                                <button type="button" class="profile-option" onclick="setInsightsTool('assistant')">AI Assistant</button>
-                                <button type="button" class="profile-option" onclick="ddOpenWithdrawalPlanner()">Withdrawal Planner</button>
-                                <button type="button" class="profile-option profile-option-danger" onclick="clearAllData()">Reset Data</button>
-                            </div>
-                        </section>
                     </div>
                 </section>
             </div>

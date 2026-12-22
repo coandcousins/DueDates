@@ -2166,8 +2166,6 @@
                 name: 'Guest',
                 subtitle: 'Guest mode · This device',
                 initials: 'G',
-                memberSince: 'On this device',
-                accountType: 'Local guest',
                 signedIn: false
             });
             await initData();
@@ -2182,12 +2180,10 @@
             document.getElementById('auth-email').focus();
         }
 
-        function updateProfileView({ name, subtitle, initials, memberSince, accountType, signedIn }) {
+        function updateProfileView({ name, subtitle, initials, signedIn }) {
             document.getElementById('profile-name').textContent = name;
             document.getElementById('profile-subtitle').textContent = subtitle;
             document.getElementById('profile-avatar').textContent = initials;
-            document.getElementById('profile-member-since').textContent = memberSince;
-            document.getElementById('profile-account-type').textContent = accountType;
             document.getElementById('profile-sign-in-btn').classList.toggle('hidden', signedIn || !supabaseClient);
             document.getElementById('profile-change-password-btn').classList.toggle('hidden', !signedIn);
             document.getElementById('profile-sign-out-btn').classList.toggle('hidden', !signedIn);
@@ -2223,16 +2219,10 @@
             const avEl = document.getElementById('user-avatar'); if (avEl) avEl.textContent = ((username || email)[0] || 'U').toUpperCase();
             const subEl = document.getElementById('user-sub-label'); if (subEl) subEl.textContent = 'Signed in';
             const profileName = username || email.split('@')[0] || 'Account';
-            const createdAt = Date.parse(session.user.created_at || '');
-            const memberSince = Number.isFinite(createdAt)
-                ? new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' }).format(createdAt)
-                : 'Not available';
             updateProfileView({
                 name: profileName,
                 subtitle: `@${username || email.split('@')[0] || 'account'} · Signed in`,
                 initials: profileName[0].toUpperCase(),
-                memberSince,
-                accountType: 'Cloud account',
                 signedIn: true
             });
             await initData();
@@ -6171,67 +6161,82 @@
                 </div>`;
         }
 
-        function cashbackByCategoryHtml(card, cardTransactions, asOfDate) {
+        function cardMonthlyComparisonHtml(card, cardTransactions, asOfDate) {
             if (isDebit(card)) return '';
 
-            const [year, month, day] = asOfDate.split('-').map(Number);
-            const today = new Date(year, month - 1, day);
-            const statementDay = Number(card.statementDay);
-            const hasStatementDay = Number.isInteger(statementDay) && statementDay >= 1 && statementDay <= 31;
-            let statementEnd;
-            let statementStart;
-            if (hasStatementDay) {
-                const currentStatement = nextOccurrence(statementDay, new Date(year, month - 1, 1));
-                statementEnd = currentStatement <= today
-                    ? currentStatement
-                    : nextOccurrence(statementDay, new Date(year, month - 2, 1));
-                const previousStatement = nextOccurrence(
-                    statementDay,
-                    new Date(statementEnd.getFullYear(), statementEnd.getMonth() - 1, 1)
-                );
-                statementStart = new Date(
-                    previousStatement.getFullYear(),
-                    previousStatement.getMonth(),
-                    previousStatement.getDate() + 1
-                );
-            } else {
-                statementEnd = new Date(year, month - 1, 0);
-                statementStart = new Date(statementEnd.getFullYear(), statementEnd.getMonth(), 1);
-            }
-            const statementStartKey = localDateKey(statementStart);
-            const statementEndKey = localDateKey(statementEnd);
-            const statementMonthLabel = statementEnd.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
-            const periodLabel = hasStatementDay ? `${statementMonthLabel} statement` : statementMonthLabel;
-            const totals = new Map();
+            const [year, month] = asOfDate.split('-').map(Number);
+            const currentMonth = new Date(year, month - 1, 1);
+            const previousMonth = new Date(year, month - 2, 1);
+            const currentMonthKey = asOfDate.slice(0, 7);
+            const previousMonthKey = localDateKey(previousMonth).slice(0, 7);
+            const monthLabel = date => date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+            const totals = {
+                current: { spending: 0, cashback: 0 },
+                previous: { spending: 0, cashback: 0 }
+            };
+
             cardTransactions.forEach(tx => {
-                const amount = isImmediateCashbackTransaction(tx)
+                const transactionDate = tx.date || '';
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(transactionDate) || transactionDate > asOfDate) return;
+                const monthKey = transactionDate.slice(0, 7);
+                const period = monthKey === currentMonthKey
+                    ? totals.current
+                    : monthKey === previousMonthKey ? totals.previous : null;
+                if (!period) return;
+
+                if (isSpendKind(tx.type)) period.spending += parseFloat(tx.amount) || 0;
+                period.cashback += isImmediateCashbackTransaction(tx)
                     ? parseFloat(tx.amount) || 0
                     : parseFloat(tx.cashback) || 0;
-                const transactionDate = tx.date || '';
-                if (amount === 0 || !/^\d{4}-\d{2}-\d{2}$/.test(transactionDate) ||
-                    transactionDate < statementStartKey || transactionDate > statementEndKey) return;
-
-                const transactionCategory = String(tx.category || '').trim();
-                const category = transactionCategory && transactionCategory.toLowerCase() !== 'cashback'
-                    ? transactionCategory
-                    : 'Uncategorized';
-                totals.set(category, (totals.get(category) || 0) + amount);
             });
 
-            const rows = [...totals.entries()]
-                .sort(([categoryA, amountA], [categoryB, amountB]) => amountB - amountA || categoryA.localeCompare(categoryB))
-                .map(([category, amount]) => `
-                    <div class="card-cashback-breakdown-row">
-                        <span>${escapeHtml(category)}</span>
-                        <strong>${getCurrencyCode()} ${formatAED(amount)}</strong>
-                    </div>`).join('');
+            const metricHtml = (label, key, fillClass) => {
+                const current = totals.current[key];
+                const previous = totals.previous[key];
+                const max = Math.max(Math.abs(current), Math.abs(previous));
+                let changeLabel;
+                let changeClass = 'card-monthly-comparison-change-neutral';
+                if (previous === 0) {
+                    changeLabel = current === 0 ? 'No change vs last month' : 'No prior-month baseline';
+                } else if (current === previous) {
+                    changeLabel = 'No change vs last month';
+                } else {
+                    const direction = current > previous ? 'Increase' : 'Decrease';
+                    const percentage = Math.abs((current - previous) / Math.abs(previous) * 100);
+                    changeLabel = `${direction} ${percentage.toFixed(1)}% vs last month`;
+                    changeClass = current > previous
+                        ? 'card-monthly-comparison-change-increase'
+                        : 'card-monthly-comparison-change-decrease';
+                }
+                const row = (periodLabel, amount) => {
+                    const width = max > 0 ? Math.min(100, Math.abs(amount) / max * 100) : 0;
+                    return `
+                        <div class="card-monthly-comparison-row">
+                            <div class="card-monthly-comparison-meta">
+                                <span>${periodLabel}</span>
+                                <strong>${getCurrencyCode()} ${formatAED(amount)}</strong>
+                            </div>
+                            <div class="card-monthly-comparison-track" aria-hidden="true">
+                                <span class="${fillClass}" style="width:${width.toFixed(1)}%"></span>
+                            </div>
+                        </div>`;
+                };
+                return `
+                    <div class="card-monthly-comparison-metric">
+                        <h5>${label}</h5>
+                        <p class="card-monthly-comparison-change ${changeClass}">${changeLabel}</p>
+                        ${row(monthLabel(currentMonth), current)}
+                        ${row(monthLabel(previousMonth), previous)}
+                    </div>`;
+            };
 
             return `
-                <section class="card-cashback-breakdown" aria-label="Cashback earned by category for ${escapeHtml(periodLabel)}">
-                    <h4>Cashback earned by category · ${escapeHtml(periodLabel)}</h4>
-                    ${rows
-                        ? `<div class="card-cashback-breakdown-list">${rows}</div>`
-                        : `<p class="card-cashback-breakdown-empty">No cashback earned in ${escapeHtml(periodLabel)}.</p>`}
+                <section class="card-monthly-comparison" aria-label="Monthly spending and cashback comparison">
+                    <h4>Monthly comparison</h4>
+                    <div class="card-monthly-comparison-grid">
+                        ${metricHtml('Spending', 'spending', 'card-monthly-comparison-fill-spending')}
+                        ${metricHtml('Cashback', 'cashback', 'card-monthly-comparison-fill-cashback')}
+                    </div>
                 </section>`;
         }
 
@@ -6388,7 +6393,7 @@
                             ${detailRowsAfterCashback}
                         </div>
                         ${accountTermsHtml}
-                        ${cashbackByCategoryHtml(c, cardTransactions, today)}
+                        ${cardMonthlyComparisonHtml(c, cardTransactions, today)}
                         ${topCategoriesHtml}
                     </section>
                 </div>`;
@@ -6658,7 +6663,7 @@
                                     </div>
                                 </div>
                             </details>
-                            ${cashbackByCategoryHtml(c, cardTx, todayKey)}
+                            ${cardMonthlyComparisonHtml(c, cardTx, todayKey)}
                             ${pendingHtml}
                             ${emiHtml}
                             ${ddTileExtras(c)}
