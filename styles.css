@@ -4471,3 +4471,464 @@ html #tab-panel-analytics .statistics-screen-header .statistics-view-picker sele
         gap: clamp(24px, 3vw, 48px);
     }
 }
+
+html .mobile-bank-card {
+    border: 1px solid rgba(255, 255, 255, .26);
+    border-radius: 22px;
+    background:
+        linear-gradient(130deg, rgba(20, 24, 42, .2), rgba(31, 21, 54, .08) 52%, rgba(15, 23, 42, .2)),
+        var(--mobile-card-gradient);
+    box-shadow:
+        0 18px 38px rgba(15, 23, 42, .24),
+        inset 0 1px 0 rgba(255, 255, 255, .3),
+        inset 0 -18px 38px rgba(15, 23, 42, .12);
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+
+html .mobile-bank-card::before {
+    inset: 0;
+    opacity: 1;
+    transform: none;
+    background:
+        radial-gradient(ellipse at 92% 8%, rgba(255, 255, 255, .22), transparent 34%),
+        linear-gradient(135deg, rgba(255, 255, 255, .13), transparent 42%);
+}
+
+html .mobile-bank-card::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: -40%;
+    right: -9%;
+    width: 52%;
+    aspect-ratio: 1;
+    border: 1px solid rgba(255, 255, 255, .13);
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 18px rgba(255, 255, 255, .035),
+        0 0 0 38px rgba(255, 255, 255, .025);
+    pointer-events: none;
+}
+
+html .mobile-card-name {
+    font-size: clamp(15px, 1.2vw, 18px);
+    letter-spacing: -.015em;
+}
+
+html .mobile-card-balance {
+    gap: 5px;
+    margin-top: 16px;
+}
+
+html .mobile-card-balance > span {
+    color: rgba(255, 255, 255, .78);
+    font-size: 10px;
+    letter-spacing: .15em;
+}
+
+html .mobile-card-balance strong {
+    font-size: clamp(24px, 2.4vw, 34px);
+    line-height: 1.08;
+    letter-spacing: -.04em;
+    text-shadow: 0 2px 14px rgba(15, 23, 42, .16);
+}
+
+html .mobile-card-chip-row {
+    width: 100%;
+    justify-content: flex-end !important;
+    margin-top: 8px;
+}
+
+html .mobile-card-chip {
+    width: 40px;
+    height: 28px;
+    border-radius: 7px;
+    box-shadow:
+        0 4px 10px rgba(15, 23, 42, .2),
+        inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+
+html .mobile-card-footer {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, .18);
+}
+
+html .mobile-card-number {
+    color: rgba(255, 255, 255, .9);
+    letter-spacing: .12em;
+}
+
+html .mobile-card-network-label {
+    font-size: 9px;
+    letter-spacing: .16em;
+}
+
+@media (hover: hover) {
+    html .mobile-bank-card:hover {
+        transform: translateY(-2px);
+        box-shadow:
+            0 24px 44px rgba(15, 23, 42, .3),
+            inset 0 1px 0 rgba(255, 255, 255, .36),
+            inset 0 -18px 38px rgba(15, 23, 42, .12);
+    }
+}
+
+@media (max-width: 638px) {
+    html .mobile-bank-card {
+        height: 204px;
+        padding: 18px 19px 15px;
+        border-radius: 20px;
+    }
+
+    html .mobile-card-balance {
+        margin-top: 12px;
+    }
+
+    html .mobile-card-balance strong {
+        font-size: 27px;
+    }
+
+    html .mobile-card-chip {
+        width: 36px;
+        height: 25px;
+    }
+}
+
+html .mobile-card-details {
+    margin: 14px auto 24px;
+    padding: clamp(16px, 2.4vw, 24px);
+    border: 1px solid rgba(148, 163, 184, .24);
+    border-radius: 20px;
+    background:
+        radial-gradient(520px 180px at 100% 0%, rgba(99, 102, 241, .07), transparent 70%),
+        linear-gradient(180deg, #fff, #fbfcff);
+    color: #334155;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, .07), inset 0 1px 0 rgba(255, 255, 255, .9);
+}
+
+html .mobile-card-details h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 14px;
+    color: #1e293b;
+    font-size: 16px;
+    letter-spacing: -.02em;
+}
+
+html .mobile-card-details h3::before {
+    width: 4px;
+    height: 19px;
+    flex: none;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #818cf8, #4f46e5);
+    content: '';
+}
+
+html .mobile-card-detail-list {
+    gap: 0;
+}
+
+html .mobile-card-detail-row {
+    min-height: 40px;
+    align-items: center;
+    padding: 9px 0;
+    border-bottom: 1px solid #edf0f5;
+}
+
+html .mobile-card-detail-row > span {
+    color: #64748b;
+    font-size: 12px;
+}
+
+html .mobile-card-detail-row > strong {
+    max-width: 58%;
+    color: #334155;
+    font-size: 12px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+html .mobile-card-detail-row .is-negative {
+    color: #dc2626;
+}
+
+html .mobile-card-pending-cashback {
+    margin: 10px 0;
+    padding: 10px 12px;
+    border: 1px solid rgba(99, 102, 241, .12);
+    border-radius: 12px;
+    background: linear-gradient(120deg, #f5f3ff, #eef2ff);
+    color: #4338ca;
+    font-size: 12px;
+}
+
+html .mobile-card-detail-note {
+    margin: 10px 0 2px;
+    padding: 10px 12px;
+    border: 1px solid #e8eafc;
+    border-radius: 11px;
+    background: #f7f7ff;
+    color: #4f46e5;
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+html .mobile-card-terms {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #e8ecf3;
+}
+
+html .mobile-card-terms > h4 {
+    margin: 0 0 9px;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+html .mobile-card-term-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+html .mobile-card-term {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+    padding: 11px 12px;
+    border: 1px solid #edf0f5;
+    border-radius: 12px;
+    background: rgba(248, 250, 252, .78);
+}
+
+html .mobile-card-term > span {
+    color: #64748b;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+html .mobile-card-term > strong {
+    color: #334155;
+    font-size: 12px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+html .mobile-card-term > small,
+html .mobile-card-cap-meter > small,
+html .mobile-card-category-row > span small {
+    color: #8491a5;
+    font-size: 10px;
+    line-height: 1.35;
+}
+
+html .mobile-card-term-track,
+html .mobile-card-cap-track {
+    height: 5px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #e5e9f2;
+}
+
+html .mobile-card-term-track > span,
+html .mobile-card-cap-track > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #818cf8, #4f46e5);
+}
+
+html .mobile-card-cap-meter {
+    display: grid;
+    gap: 7px;
+    margin-top: 8px;
+    padding: 11px 12px;
+    border: 1px solid #e7e9fb;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #fafaff, #f3f4ff);
+}
+
+html .mobile-card-cap-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+html .mobile-card-cap-heading > span {
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+html .mobile-card-cap-heading > strong {
+    color: #4338ca;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+html .card-cashback-breakdown,
+html .mobile-card-top-cashback {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #e8ecf3;
+}
+
+html .card-cashback-breakdown h4,
+html .mobile-card-top-cashback h4 {
+    margin: 0 0 8px;
+    color: #475569;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .09em;
+    line-height: 1.45;
+    text-transform: uppercase;
+}
+
+html .card-cashback-breakdown-list,
+html .mobile-card-top-cashback {
+    gap: 0;
+}
+
+html .card-cashback-breakdown-row,
+html .mobile-card-category-row {
+    min-height: 38px;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid #edf0f5;
+    font-size: 12px;
+}
+
+html .card-cashback-breakdown-row > span,
+html .mobile-card-category-row > span {
+    color: #64748b;
+}
+
+html .card-cashback-breakdown-row > strong,
+html .mobile-card-category-row > strong {
+    color: #334155;
+    font-size: 12px;
+}
+
+html .mobile-card-category-row > span small {
+    display: block;
+    margin-top: 2px;
+}
+
+html.dark .mobile-card-details {
+    border-color: #293244;
+    background:
+        radial-gradient(520px 180px at 100% 0%, rgba(99, 102, 241, .12), transparent 70%),
+        linear-gradient(180deg, #171c29, #121722);
+    color: #e2e8f0;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, .2), inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+
+html.dark .mobile-card-details h3,
+html.dark .mobile-card-detail-row > strong,
+html.dark .card-cashback-breakdown-row > strong,
+html.dark .mobile-card-category-row > strong {
+    color: #e2e8f0;
+}
+
+html.dark .mobile-card-detail-row,
+html.dark .card-cashback-breakdown,
+html.dark .mobile-card-top-cashback,
+html.dark .card-cashback-breakdown-row,
+html.dark .mobile-card-category-row {
+    border-color: #293244;
+}
+
+html.dark .mobile-card-detail-row > span,
+html.dark .mobile-card-terms > h4,
+html.dark .card-cashback-breakdown-row > span,
+html.dark .mobile-card-category-row > span,
+html.dark .card-cashback-breakdown h4,
+html.dark .mobile-card-top-cashback h4 {
+    color: #a7b2c5;
+}
+
+html.dark .mobile-card-detail-note {
+    border-color: rgba(129, 140, 248, .2);
+    background: rgba(79, 70, 229, .12);
+    color: #c7d2fe;
+}
+
+html.dark .mobile-card-term {
+    border-color: #293244;
+    background: rgba(255, 255, 255, .025);
+}
+
+html.dark .mobile-card-term > strong {
+    color: #e2e8f0;
+}
+
+html.dark .mobile-card-term > small,
+html.dark .mobile-card-cap-meter > small,
+html.dark .mobile-card-category-row > span small {
+    color: #94a3b8;
+}
+
+html.dark .mobile-card-term-track,
+html.dark .mobile-card-cap-track {
+    background: #293244;
+}
+
+html.dark .mobile-card-cap-meter {
+    border-color: rgba(129, 140, 248, .2);
+    background: linear-gradient(135deg, rgba(79, 70, 229, .14), rgba(99, 102, 241, .06));
+}
+
+html.dark .mobile-card-cap-heading > strong {
+    color: #c7d2fe;
+}
+
+html.dark .mobile-card-pending-cashback {
+    border-color: rgba(129, 140, 248, .2);
+    background: linear-gradient(120deg, rgba(79, 70, 229, .2), rgba(99, 102, 241, .1));
+    color: #c7d2fe;
+}
+
+@media (max-width: 480px) {
+    html .mobile-card-details {
+        padding: 16px 14px;
+        border-radius: 16px;
+    }
+
+    html .mobile-card-detail-row {
+        gap: 8px;
+    }
+
+    html .mobile-card-detail-row > span,
+    html .mobile-card-detail-row > strong,
+    html .card-cashback-breakdown-row,
+    html .mobile-card-category-row,
+    html .card-cashback-breakdown-row > strong,
+    html .mobile-card-category-row > strong {
+        font-size: 11px;
+    }
+
+    html .mobile-card-term-grid {
+        gap: 6px;
+    }
+
+    html .mobile-card-term {
+        padding: 9px;
+    }
+}
+
+@media (max-width: 360px) {
+    html .mobile-card-term-grid {
+        grid-template-columns: 1fr;
+    }
+}
+

@@ -5762,15 +5762,32 @@
                 const lr = ddLoad('dd-card-rules'), lc = ddLoad('dd-recon');
                 if (r1.error || r2.error) {
                     ddDbFail(r1.error || r2.error);
-                } else if (!r1.data.length && !r2.data.length && (Object.keys(lr).length || Object.keys(lc).length)) {
-                    // first run after the migration: push this device's saved rules up
-                    for (const id of Object.keys(lr)) await ddPushRules(id, lr[id]);
-                    for (const id of Object.keys(lc)) for (const m of Object.keys(lc[id])) await ddPushRecon(id, m, lc[id][m]);
                 } else {
-                    const rules = {}, recon = {};
-                    r1.data.forEach(x => { rules[x.card_id] = x.rules || {}; });
-                    r2.data.forEach(x => { (recon[x.card_id] = recon[x.card_id] || {})[x.month] = x.received ?? ''; });
-                    ddSave('dd-card-rules', rules); ddSave('dd-recon', recon);
+                    const rules = {};
+                    r1.data.forEach(x => { rules[String(x.card_id)] = x.rules || {}; });
+                    for (const id of Object.keys(lr)) {
+                        if (!Object.prototype.hasOwnProperty.call(rules, id)) {
+                            rules[id] = lr[id];
+                            await ddPushRules(id, lr[id]);
+                        }
+                    }
+                    ddSave('dd-card-rules', rules);
+
+                    const recon = {};
+                    r2.data.forEach(x => {
+                        const cardId = String(x.card_id);
+                        (recon[cardId] = recon[cardId] || {})[x.month] = x.received ?? '';
+                    });
+                    for (const id of Object.keys(lc)) {
+                        for (const month of Object.keys(lc[id])) {
+                            const cardRecon = recon[id] || (recon[id] = {});
+                            if (!Object.prototype.hasOwnProperty.call(cardRecon, month)) {
+                                cardRecon[month] = lc[id][month];
+                                await ddPushRecon(id, month, lc[id][month]);
+                            }
+                        }
+                    }
+                    ddSave('dd-recon', recon);
                 }
                 if (budgetResult.error) {
                     ddBudgetDbFail(budgetResult.error);
@@ -6080,9 +6097,12 @@
         function mobileCardHtml(c, balance, balanceLabel) {
             const theme = resolveCardColor(c.colorGradient);
             const ident = parseCardIdentity(c.name, { network: c.network, netVariant: c.netVariant, tier: c.tier });
-            const hue = theme.neutral ? 205 : theme.h;
-            const saturation = theme.neutral ? 78 : Math.max(48, Math.min(88, theme.s));
-            const gradient = `linear-gradient(125deg,hsl(${hue},${saturation}%,66%),hsl(${hue + 42},${saturation}%,73%) 58%,hsl(${hue + 76},${saturation}%,64%))`;
+            const hue = theme.h;
+            const saturation = theme.neutral ? Math.min(8, theme.s) : Math.max(48, Math.min(88, theme.s));
+            const lightness = Math.max(18, Math.min(68, theme.l * 1.7));
+            const gradient = theme.neutral
+                ? `linear-gradient(125deg,hsl(${hue},${saturation}%,${lightness}%),hsl(${hue},${saturation}%,${lightness * .86}%) 58%,hsl(${hue},${saturation}%,${lightness * .7}%))`
+                : `linear-gradient(125deg,hsl(${hue},${saturation}%,66%),hsl(${hue + 42},${saturation}%,73%) 58%,hsl(${hue + 76},${saturation}%,64%))`;
             const number = c.last4 ? `•••• ${escapeHtml(c.last4)}` : '•••• ••••';
             const network = networkMarkHtml(ident) || `<span class="mobile-card-network-label">${isDebit(c) ? 'DEBIT' : 'CREDIT'}</span>`;
             const disabled = !!c.disabled;
@@ -6230,10 +6250,87 @@
                 .filter(item => item.category && item.rate > 0)
                 .sort((a, b) => b.rate - a.rate || a.category.localeCompare(b.category))
                 .slice(0, 3);
+            const rules = isDebit(c) ? {} : ddRule(c);
+            const caps = ddCaps(rules);
             const row = (label, value, valueClass = '') => `
                 <div class="mobile-card-detail-row">
                     <span>${label}</span>
                     <strong class="${valueClass}">${value}</strong>
+                </div>`;
+            const termCard = (label, value, note = '', progress = null) => `
+                <div class="mobile-card-term">
+                    <span>${label}</span>
+                    <strong>${value}</strong>
+                    ${progress === null ? '' : `<div class="mobile-card-term-track"><span style="width:${Math.max(0, Math.min(100, progress))}%"></span></div>`}
+                    ${note ? `<small>${note}</small>` : ''}
+                </div>`;
+            const accountTerms = [];
+            if (!isDebit(c)) {
+                accountTerms.push(termCard('Card limit', `${getCurrencyCode()} ${formatAED(limit)}`, 'Total approved credit'));
+                const billingDays = [
+                    c.statementDay ? `Statement ${ordinalDay(Number(c.statementDay))}` : '',
+                    c.paymentDay ? `Due ${ordinalDay(Number(c.paymentDay))}` : ''
+                ].filter(Boolean);
+                if (billingDays.length) accountTerms.push(termCard('Billing cycle', billingDays.join(' · '), 'Statement and payment dates'));
+                accountTerms.push(termCard(
+                    'Cashback timing',
+                    cardCashbackMode(c) === 'next_day' ? 'Next day' : `Monthly · day ${cardCashbackCreditDay(c)}`,
+                    'When earned cashback is credited'
+                ));
+
+                const annualFee = ddNum(rules.fee);
+                const feePaid = rules.annualFeeType === 'paid' || annualFee > 0;
+                const renewalMonth = Number(rules.renewal);
+                const renewalNote = Number.isInteger(renewalMonth) && renewalMonth >= 1 && renewalMonth <= 12
+                    ? `Renews in ${new Date(2000, renewalMonth - 1, 1).toLocaleDateString('en-US', { month: 'long' })}`
+                    : feePaid ? 'Annual fee' : 'No annual fee';
+                accountTerms.push(termCard(
+                    'Annual fee',
+                    feePaid ? `${getCurrencyCode()} ${formatAED(annualFee)}` : 'Free for life',
+                    renewalNote
+                ));
+
+                const waiverSpend = ddNum(rules.waiver);
+                if (feePaid && waiverSpend > 0) {
+                    const feeWindowStart = ddYearWindow(rules) || '0000-01-01';
+                    const feePeriodSpend = ddSum(cardTransactions.filter(t =>
+                        (t.date || '') >= feeWindowStart && (t.date || '') <= today &&
+                        (txKind(t.type) === 'Purchase' || txKind(t.type) === 'Cash Withdrawal')
+                    ), t => t.amount);
+                    accountTerms.push(termCard(
+                        'Fee waiver progress',
+                        `${getCurrencyCode()} ${formatAED(feePeriodSpend)} / ${formatAED(waiverSpend)}`,
+                        `${Math.min(100, feePeriodSpend / waiverSpend * 100).toFixed(0)}% of qualifying spend`,
+                        feePeriodSpend / waiverSpend * 100
+                    ));
+                }
+
+                if (Object.prototype.hasOwnProperty.call(rules, 'limitCashbackSpendToMonthlyLimit')) {
+                    accountTerms.push(termCard(
+                        'Cashback spend limit',
+                        rules.limitCashbackSpendToMonthlyLimit === false ? 'No card-limit restriction' : 'Card limit applies',
+                        'Monthly eligible spend'
+                    ));
+                }
+            }
+            const accountTermsHtml = accountTerms.length
+                ? `<section class="mobile-card-terms">
+                    <h4>Card setup</h4>
+                    <div class="mobile-card-term-grid">${accountTerms.join('')}</div>
+                </section>`
+                : '';
+            const overallCapUsed = caps.All === undefined ? 0 : ddSum(monthTransactions, t => t.cashback);
+            const overallCapPercent = caps.All > 0 ? Math.min(100, overallCapUsed / caps.All * 100) : 0;
+            const overallCapHtml = caps.All === undefined ? '' : `
+                <div class="mobile-card-cap-meter">
+                    <div class="mobile-card-cap-heading">
+                        <span>Monthly cashback cap</span>
+                        <strong>${getCurrencyCode()} ${formatAED(overallCapUsed)} / ${formatAED(caps.All)}</strong>
+                    </div>
+                    <div class="mobile-card-cap-track" role="progressbar" aria-label="Monthly cashback cap used" aria-valuemin="0" aria-valuemax="${caps.All}" aria-valuenow="${Math.min(overallCapUsed, caps.All)}">
+                        <span style="width:${overallCapPercent}%"></span>
+                    </div>
+                    <small>${getCurrencyCode()} ${formatAED(Math.max(0, caps.All - overallCapUsed))} remaining this month</small>
                 </div>`;
             const pendingCashbackHtml = isDebit(c) ? '' : Object.entries(outstanding.cashbackPendingByDate)
                 .sort(([a], [b]) => a.localeCompare(b))
@@ -6247,7 +6344,7 @@
                     <h4>Top cashback categories</h4>
                     ${topCategories.map(item => `
                         <div class="mobile-card-category-row">
-                            <span>${escapeHtml(item.category)}</span>
+                            <span>${escapeHtml(item.category)}${caps[item.category] === undefined ? '' : `<small>${getCurrencyCode()} ${formatAED(caps[item.category])} monthly cap</small>`}</span>
                             <strong>${fmtRate(item.rate)}%</strong>
                         </div>`).join('')}
                 </div>`
@@ -6267,11 +6364,6 @@
                     ${row('Income this month', `${getCurrencyCode()} ${formatAED(income)}`)}`;
             } else {
                 const spendPercent = limit > 0 ? monthSpend / limit * 100 : 0;
-                const rules = ddRule(c);
-                const caps = ddCaps(rules);
-                const overallCapLeft = caps.All === undefined
-                    ? null
-                    : Math.max(0, caps.All - ddSum(monthTransactions, t => t.cashback));
                 const minimumSpend = ddNum(rules.minSpend);
                 const qualifyingSpend = ddSum(
                     monthTransactions.filter(t => isSpendKind(t.type)),
@@ -6283,7 +6375,7 @@
                 detailRowsAfterCashback = `
                     ${row('Outstanding after all pending cashback credits', `${getCurrencyCode()} ${formatAED(outstanding.afterPending)}`)}
                     ${minimumSpend > 0 ? row('Min spend', `${getCurrencyCode()} ${formatAED(qualifyingSpend)} / ${formatAED(minimumSpend)}`) : ''}
-                    ${overallCapLeft === null ? '' : `<p class="mobile-card-detail-note">${getCurrencyCode()} ${formatAED(overallCapLeft)} cap left on overall monthly cashback</p>`}`;
+                    ${overallCapHtml}`;
             }
 
             return `
@@ -6295,6 +6387,7 @@
                             ${pendingCashbackHtml}
                             ${detailRowsAfterCashback}
                         </div>
+                        ${accountTermsHtml}
                         ${cashbackByCategoryHtml(c, cardTransactions, today)}
                         ${topCategoriesHtml}
                     </section>

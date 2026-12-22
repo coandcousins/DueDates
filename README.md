@@ -12,6 +12,7 @@ styles.css              Application styles
 app.js                  Main application logic
 offline.js              Offline layer (read cache, write queue, session handling)
 duedates_budget_tables.sql Supabase category-budget table and RLS setup
+duedates_rules_tables.sql Supabase card-rules and cashback-reconciliation tables with RLS
 ui.js                   Modal / sidebar helpers
 effects.js              Cursor glow and scroll-lock effects
 sw.js                   Service worker (caches the app so it loads offline)
@@ -52,6 +53,7 @@ For a quick local preview on Windows, open PowerShell in this folder, run `pytho
 - The **first visit and optional sign-in need internet** (login, signup and password reset use Supabase servers).
 - Support chat, uploaded photos and admin features need internet and are not queued.
 - Card rules, cashback reconciliation and custom categories sync later but do not appear in the app until you reconnect.
+- For signed-in accounts, run `duedates_rules_tables.sql` once in the Supabase SQL editor. Card fees, spend thresholds, and cashback caps are stored per card in `card_rules.rules` (JSONB) and kept in local storage as an offline cache.
 - Signed-in category budgets are cached locally and sync with `budgets(user_id, month, category, amount)`. Run `duedates_budget_tables.sql` once in the Supabase SQL editor to create the table, unique key, and user-scoped RLS policy. Offline changes use the same outbox as other Supabase writes and are replayed when the connection returns.
 - If the same record is edited on two devices while offline, the last sync wins.
 - If Supabase rejects a queued change on reconnect (for example a permissions error), it is dropped and logged in the browser console.
